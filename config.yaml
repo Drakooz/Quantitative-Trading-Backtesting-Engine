@@ -1,0 +1,57 @@
+# Quantitative Trading Backtesting Engine Configuration
+
+# Data Settings
+data:
+  default_start_date: "2020-01-01"
+  default_end_date: "2024-12-31"
+  cache_dir: "./data/cache"
+  crypto_symbols:
+    - "BTC-USD"
+    - "ETH-USD"
+    - "SOL-USD"
+    - "ADA-USD"
+    - "DOGE-USD"
+  stock_symbols:
+    - "SPY"
+    - "QQQ"
+    - "AAPL"
+    - "MSFT"
+    - "GOOGL"
+    - "NVDA"
+    - "TSLA"
+    - "AMZN"
+
+# Backtesting Settings
+backtest:
+  initial_capital: 100000
+  commission_per_trade: 0.001  # 0.1% per trade
+  slippage_bps: 5  # 5 basis points slippage
+  risk_free_rate: 0.02  # 2% annual risk-free rate
+  benchmark_symbol: "SPY"
+
+# Strategy Parameters
+strategies:
+  moving_average:
+    short_window: 20
+    long_window: 50
+    type: "SMA"  # SMA or EMA
+
+  rsi:
+    period: 14
+    oversold: 30
+    overbought: 70
+    exit_oversold: 40
+    exit_overbought: 60
+
+  breakout:
+    lookback_period: 20
+    breakout_threshold: 0.02  # 2% breakout
+    stop_loss_pct: 0.05
+    take_profit_pct: 0.10
+
+# Dashboard Settings
+dashboard:
+  theme: "light"
+  default_port: 8501
+  max_data_points: 5000
+  chart_height: 600

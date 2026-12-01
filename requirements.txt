@@ -1,0 +1,28 @@
+# Core data handling
+yfinance>=0.2.50
+pandas>=2.2.0
+numpy>=1.26.0
+pandas-datareader>=0.10.0
+
+# Technical analysis
+ta-lib>=0.4.28
+# Alternative if TA-Lib fails: pandas-ta>=0.3.14b0
+
+# Visualization & Dashboard
+streamlit>=1.35.0
+plotly>=5.20.0
+matplotlib>=3.8.0
+seaborn>=0.13.0
+
+# Utilities
+python-dotenv>=1.0.0
+pyyaml>=6.0.1
+tqdm>=4.66.0
+joblib>=1.4.0
+
+# Testing
+pytest>=8.0.0
+pytest-cov>=4.1.0
+
+# Optional: for crypto data
+ccxt>=4.2.0
