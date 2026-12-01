@@ -1,16 +1,16 @@
-# 📈 Quantitative Trading Backtesting Engine
+# Quantitative Trading Backtesting Engine
 
 A comprehensive, production-ready backtesting framework for quantitative trading strategies with interactive dashboard.
 
-## ✨ Features
+## Features
 
-### 📊 Data Management
+### Data Management
 - **Multi-asset support**: Stocks (via Yahoo Finance) and Cryptocurrencies
 - **Flexible timeframes**: Daily, hourly, 15-minute, 5-minute intervals
 - **Automatic caching**: Parquet-based caching for fast repeated runs
 - **Date alignment**: Automatic synchronization of multi-symbol data
 
-### 🎯 Trading Strategies
+### Trading Strategies
 | Strategy | Description | Key Parameters |
 |----------|-------------|----------------|
 | **Moving Average Crossover** | Trend following with SMA/EMA crossovers | Short/Long windows, MA type |
@@ -18,20 +18,20 @@ A comprehensive, production-ready backtesting framework for quantitative trading
 | **Breakout/Donchian** | Volatility breakout with stops | Lookback, threshold, stop-loss, take-profit |
 | **Bollinger Bands** | Mean reversion at band touches | Period, standard deviations |
 
-### 📈 Performance Analytics
+### Performance Analytics
 - **Risk-Adjusted Returns**: Sharpe Ratio, Sortino Ratio
 - **Drawdown Analysis**: Maximum drawdown, duration, recovery
 - **Trade Statistics**: Win rate, profit factor, avg win/loss, trade duration
 - **Benchmark Comparison**: Alpha, Beta, Correlation, Information Ratio, Up/Down Capture
 - **Rolling Metrics**: Time-varying Sharpe and drawdown
 
-### 💰 Realistic Simulation
+### Realistic Simulation
 - **Transaction Costs**: Configurable commission per trade
 - **Slippage**: Basis-point slippage model
 - **Position Sizing**: Fractional capital allocation
 - **Risk Management**: Stop-loss, take-profit, max positions
 
-### 🖥️ Interactive Dashboard
+### Interactive Dashboard
 Built with **Streamlit** and **Plotly**:
 - Equity curves with benchmark comparison
 - Price charts with buy/sell signals
@@ -40,7 +40,7 @@ Built with **Streamlit** and **Plotly**:
 - Rolling performance metrics
 - Export results to CSV/JSON
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Installation
 
@@ -82,7 +82,7 @@ streamlit run src/dashboard.py
 
 Then open http://localhost:8501 in your browser.
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 quant-backtest-engine/
@@ -103,7 +103,7 @@ quant-backtest-engine/
 └── notebooks/              # Jupyter notebooks for research
 ```
 
-## ⚙️ Configuration
+## Configuration
 
 Edit `config.yaml` to customize:
 
@@ -137,7 +137,7 @@ strategies:
     take_profit_pct: 0.10
 ```
 
-## 🐍 Python API Usage
+## Python API Usage
 
 ```python
 from src import DataLoader, MovingAverageStrategy, BacktestEngine
@@ -167,7 +167,7 @@ print(f"Alpha: {comparison['alpha']:.2%}")
 print(f"Beta: {comparison['beta']:.2f}")
 ```
 
-## 🧪 Running Tests
+## Running Tests
 
 ```bash
 # Run all tests
@@ -177,17 +177,17 @@ pytest tests/ -v
 pytest tests/ --cov=src --cov-report=html
 ```
 
-## 📊 Example Output
+## Example Output
 
 ### CLI Output
 ```
-📊 Backtesting moving_average on 1 symbol(s)
+Backtesting moving_average on 1 symbol(s)
    Period: 2023-01-01 to 2023-12-31
    Capital: $100,000.00
    Commission: 0.100%
    Slippage: 5 bps
 
-🔄 Running backtest for SPY...
+Running backtest for SPY...
    Total Return: 12.34% ($12,340.00)
    Annualized:   12.34%
    Sharpe:       1.45
@@ -207,7 +207,7 @@ pytest tests/ --cov=src --cov-report=html
 - **Trade Analysis**: P&L histograms and trade list
 - **Rolling Metrics**: 63-day rolling Sharpe and drawdown
 
-## 🔧 Extending the Engine
+## Extending the Engine
 
 ### Adding a New Strategy
 
@@ -243,11 +243,11 @@ class CustomDataLoader(DataLoader):
         return your_dataframe
 ```
 
-## 📝 License
+## License
 
 MIT License - Feel free to use for personal or commercial projects.
 
-## 🤝 Contributing
+## Contributing
 
 1. Fork the repository
 2. Create a feature branch
@@ -255,6 +255,6 @@ MIT License - Feel free to use for personal or commercial projects.
 4. Ensure all tests pass
 5. Submit a pull request
 
-## ⚠️ Disclaimer
+## Disclaimer
 
 **This software is for educational and research purposes only.** Past performance does not guarantee future results. Trading involves substantial risk of loss and is not suitable for every investor. Never trade with money you cannot afford to lose.

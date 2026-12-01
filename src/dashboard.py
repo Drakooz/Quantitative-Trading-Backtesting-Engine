@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 # Page configuration
 st.set_page_config(
     page_title="Quantitative Trading Backtesting Engine",
-    page_icon="📈",
+    page_icon="chart",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -530,14 +530,14 @@ def display_metrics(result: BacktestResult, comparison: Optional[Dict] = None):
 def main():
     """Main dashboard application."""
     # Header
-    st.markdown('<div class="main-header">📈 Quantitative Trading Backtesting Engine</div>', unsafe_allow_html=True)
+    st.markdown('<div class="main-header">Quantitative Trading Backtesting Engine</div>', unsafe_allow_html=True)
 
     # Load config
     config = load_config()
 
     # Sidebar
     with st.sidebar:
-        st.header("⚙️ Configuration")
+        st.header("Configuration")
 
         # Data settings
         st.subheader("Data Settings")
@@ -611,7 +611,7 @@ def main():
         benchmark_symbol = st.text_input("Benchmark Symbol", config['backtest']['benchmark_symbol'])
 
         # Run button
-        run_button = st.button("🚀 Run Backtest", type="primary", use_container_width=True)
+        run_button = st.button("Run Backtest", type="primary", use_container_width=True)
 
     # Main content area
     if run_button and symbols:
@@ -698,11 +698,11 @@ def main():
 
         # Tabs for different views
         tab1, tab2, tab3, tab4, tab5 = st.tabs([
-            "📊 Equity Curve",
-            "📈 Price & Signals",
-            "📅 Monthly Returns",
-            "📉 Trade Analysis",
-            "🔄 Rolling Metrics"
+            "Equity Curve",
+            "Price & Signals",
+            "Monthly Returns",
+            "Trade Analysis",
+            "Rolling Metrics"
         ])
 
         with tab1:
@@ -761,7 +761,7 @@ def main():
             st.plotly_chart(fig, use_container_width=True)
 
         # Export results
-        st.subheader("📥 Export Results")
+        st.subheader("Export Results")
         col_exp1, col_exp2 = st.columns(2)
 
         with col_exp1:
@@ -802,7 +802,7 @@ def main():
 
     else:
         # Welcome screen
-        st.info("👈 Configure your backtest in the sidebar and click **Run Backtest** to get started!")
+        st.info("Configure your backtest in the sidebar and click **Run Backtest** to get started!")
 
         # Feature overview
         st.subheader("Features")
@@ -810,7 +810,7 @@ def main():
 
         with col1:
             st.markdown("""
-            **📊 Data Sources**
+            **Data Sources**
             - Stocks (Yahoo Finance)
             - Cryptocurrencies
             - Custom date ranges
@@ -820,7 +820,7 @@ def main():
 
         with col2:
             st.markdown("""
-            **🎯 Strategies**
+            **Strategies**
             - Moving Average Crossover
             - RSI Mean Reversion
             - Breakout/Donchian Channels
@@ -830,7 +830,7 @@ def main():
 
         with col3:
             st.markdown("""
-            **📈 Analytics**
+            **Analytics**
             - Sharpe & Sortino Ratios
             - Max Drawdown & Duration
             - Win Rate & Profit Factor
