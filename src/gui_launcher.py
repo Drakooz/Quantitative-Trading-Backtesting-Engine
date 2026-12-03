@@ -20,6 +20,39 @@ from pathlib import Path
 from datetime import datetime
 
 
+def app_paths():
+    """Return read-only resources and a writable working directory."""
+    if not getattr(sys, "frozen", False):
+        project = Path(__file__).resolve().parent.parent
+        return project, project
+    bundle = Path(sys._MEIPASS)
+    local_data = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_DATA_HOME")
+    user_dir = Path(local_data) if local_data else Path.home() / ".local" / "share"
+    return bundle, user_dir / "QuantBacktestEngine"
+
+
+def initialize_config():
+    bundle, work_dir = app_paths()
+    work_dir.mkdir(parents=True, exist_ok=True)
+    config = work_dir / "config.yaml"
+    if bundle != work_dir:
+        try:
+            # Exclusive creation keeps subsequent launches from replacing edits.
+            default = (bundle / "config.yaml").read_bytes()
+            with config.open("xb") as destination:
+                destination.write(default)
+        except FileExistsError:
+            pass
+    return config
+
+
+def child_command(mode, args):
+    if getattr(sys, "frozen", False):
+        return [sys.executable, mode, *args]
+    module = {"--backtest-child": "src.cli", "--dashboard-child": "streamlit"}[mode]
+    return [sys.executable, "-m", module, *args]
+
+
 class BacktestLauncher:
     """Main GUI application for the backtesting engine."""
 
@@ -30,9 +63,9 @@ class BacktestLauncher:
         self.root.minsize(800, 600)
 
         # Set up paths
-        self.base_dir = Path(__file__).parent.parent
-        self.src_dir = self.base_dir / "src"
-        self.config_path = self.base_dir / "config.yaml"
+        bundle, self.base_dir = app_paths()
+        self.src_dir = bundle / "src"
+        self.config_path = initialize_config()
 
         # Process handle for subprocesses
         self.current_process = None
@@ -70,7 +103,7 @@ class BacktestLauncher:
     def load_config(self):
         """Load configuration from YAML."""
         try:
-            with open(self.config_path, 'r') as f:
+            with self.config_path.open("r", encoding="utf-8") as f:
                 return yaml.safe_load(f)
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load config: {e}")
@@ -79,7 +112,7 @@ class BacktestLauncher:
     def save_config(self):
         """Save configuration to YAML."""
         try:
-            with open(self.config_path, 'w') as f:
+            with self.config_path.open("w", encoding="utf-8") as f:
                 yaml.dump(self.config, f, default_flow_style=False)
         except Exception as e:
             messagebox.showerror("Error", f"Failed to save config: {e}")
@@ -345,7 +378,7 @@ class BacktestLauncher:
         self.notebook.add(frame, text="Configuration")
 
         ttk.Label(frame, text="Configuration Editor", style='Title.TLabel').pack(pady=(0, 10))
-        ttk.Label(frame, text="Edit config.yaml directly. Changes are saved automatically.",
+        ttk.Label(frame, text="Edit config.yaml directly. Click Save Config to keep changes.",
                   style='Info.TLabel').pack(pady=(0, 10))
 
         # Text editor for config
@@ -356,7 +389,7 @@ class BacktestLauncher:
         self.config_text.pack(fill=tk.BOTH, expand=True)
 
         # Load current config
-        with open(self.config_path, 'r') as f:
+        with self.config_path.open("r", encoding="utf-8") as f:
             self.config_text.insert(tk.END, f.read())
 
         # Buttons
@@ -373,7 +406,7 @@ class BacktestLauncher:
             content = self.config_text.get(1.0, tk.END)
             # Validate YAML
             yaml.safe_load(content)
-            with open(self.config_path, 'w') as f:
+            with self.config_path.open("w", encoding="utf-8") as f:
                 f.write(content)
             self.config = yaml.safe_load(content)
             messagebox.showinfo("Success", "Configuration saved successfully!")
@@ -383,7 +416,7 @@ class BacktestLauncher:
     def reload_config(self):
         """Reload config from file."""
         try:
-            with open(self.config_path, 'r') as f:
+            with self.config_path.open("r", encoding="utf-8") as f:
                 content = f.read()
             self.config_text.delete(1.0, tk.END)
             self.config_text.insert(tk.END, content)
@@ -458,9 +491,10 @@ class BacktestLauncher:
 
         port = self.dashboard_port.get()
         try:
-            int(port)
+            if not 1 <= int(port) <= 65535:
+                raise ValueError
         except ValueError:
-            messagebox.showerror("Error", "Invalid port number!")
+            messagebox.showerror("Error", "Enter a port between 1 and 65535.")
             return
 
         self.dashboard_btn.config(state=tk.DISABLED)
@@ -485,7 +519,7 @@ class BacktestLauncher:
                     stderr=subprocess.STDOUT,
                     text=True,
                     bufsize=1,
-                    universal_newlines=True
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
                 )
 
                 # Read output
@@ -497,7 +531,7 @@ class BacktestLauncher:
                 self.root.after(0, self.on_process_complete)
 
             except Exception as e:
-                self.root.after(0, lambda: self.log(f"Error: {e}", "ERROR"))
+                self.root.after(0, lambda error=e: self.log(f"Error: {error}", "ERROR"))
                 self.root.after(0, self.on_process_complete)
 
         self.process_thread = threading.Thread(target=run_dashboard, daemon=True)
@@ -525,7 +559,7 @@ class BacktestLauncher:
             return
 
         # Build command
-        cmd = [sys.executable, "-m", "src.cli"]
+        cmd = child_command("--backtest-child", [])
 
         # Data args
         cmd.extend(["--symbols", symbols])
@@ -580,7 +614,7 @@ class BacktestLauncher:
                     stderr=subprocess.STDOUT,
                     text=True,
                     bufsize=1,
-                    universal_newlines=True
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
                 )
 
                 for line in iter(self.current_process.stdout.readline, ''):
@@ -598,7 +632,7 @@ class BacktestLauncher:
                 self.root.after(0, self.on_process_complete)
 
             except Exception as e:
-                self.root.after(0, lambda: self.log(f"Error: {e}", "ERROR"))
+                self.root.after(0, lambda error=e: self.log(f"Error: {error}", "ERROR"))
                 self.root.after(0, self.on_process_complete)
 
         self.process_thread = threading.Thread(target=run_backtest_thread, daemon=True)
@@ -631,23 +665,34 @@ class BacktestLauncher:
 
 
 def main():
-    """Main entry point."""
-    # Check if running as frozen exe
-    if getattr(sys, 'frozen', False):
-        # Running as compiled exe
-        base_dir = Path(sys.executable).parent
-    else:
-        # Running as script
-        base_dir = Path(__file__).parent.parent
+    mode = sys.argv[1] if len(sys.argv) > 1 else None
+    if mode == "--check-config":
+        config = initialize_config()
+        if not isinstance(yaml.safe_load(config.read_text(encoding="utf-8")), dict):
+            raise ValueError(f"Expected a YAML mapping in {config}")
+        print(config)
+        return 0
 
-    # Change to base directory
-    os.chdir(base_dir)
+    if mode == "--backtest-child":
+        sys.argv = [sys.argv[0], *sys.argv[2:]]
+        from cli import main as backtest_main
+        return backtest_main()
+    if mode == "--dashboard-child":
+        sys.argv = ["streamlit", *sys.argv[2:]]
+        from streamlit.web.cli import main as streamlit_main
+        return streamlit_main()
 
     root = tk.Tk()
-    app = BacktestLauncher(root)
+    try:
+        app = BacktestLauncher(root)
+    except OSError as error:
+        messagebox.showerror("Could not open configuration", str(error), parent=root)
+        root.destroy()
+        return 1
     root.protocol("WM_DELETE_WINDOW", app.on_closing)
     root.mainloop()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

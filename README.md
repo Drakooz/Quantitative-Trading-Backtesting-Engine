@@ -258,3 +258,18 @@ MIT License - Feel free to use for personal or commercial projects.
 ## Disclaimer
 
 **This software is for educational and research purposes only.** Past performance does not guarantee future results. Trading involves substantial risk of loss and is not suitable for every investor. Never trade with money you cannot afford to lose.
+## Windows desktop build
+
+From PowerShell in the repository root:
+
+```powershell
+py -m pip install -r requirements.txt "pyinstaller>=6.12,<7"
+py build_exe.py
+.\dist\QuantBacktestEngine.exe
+```
+
+On first launch, the executable initializes its configuration in
+`%LOCALAPPDATA%\QuantBacktestEngine\config.yaml`. Rebuilding the executable does
+not overwrite saved settings. If you prefer to demo without building an EXE,
+run `py -m streamlit run src/dashboard.py` from the project root after installing
+the requirements.

@@ -616,7 +616,8 @@ def main():
     # Main content area
     if run_button and symbols:
         with st.spinner("Fetching data and running backtest..."):
-            try                # Fetch data
+            try:
+                # Fetch data
                 data_dict = fetch_data(symbols, str(start_date), str(end_date), interval)
 
                 if not data_dict:
