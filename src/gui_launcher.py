@@ -9,7 +9,7 @@ A simple Tkinter-based frontend that provides easy access to:
 """
 
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog, scrolledtext
+from tkinter import ttk, messagebox, filedialog
 import subprocess
 import sys
 import os
@@ -18,6 +18,15 @@ import json
 import yaml
 from pathlib import Path
 from datetime import datetime
+
+
+THEME = {
+    "bg": "#0C1322", "surface": "#111B2C", "panel": "#162235",
+    "input": "#0E192B", "border": "#344660", "text": "#EAF1FC",
+    "muted": "#A9BBD4", "accent": "#67E8F9", "accent_dim": "#16394A",
+    "accent_hover": "#A5F3FC", "accent_pressed": "#3BC5DA",
+    "success": "#86EFAC", "warning": "#FCD675", "error": "#FDA4AF",
+}
 
 
 def app_paths():
@@ -59,8 +68,8 @@ class BacktestLauncher:
     def __init__(self, root):
         self.root = root
         self.root.title("Quantitative Trading Backtesting Engine")
-        self.root.geometry("900x700")
-        self.root.minsize(800, 600)
+        self.root.geometry("1080x740")
+        self.root.minsize(820, 620)
 
         # Set up paths
         bundle, self.base_dir = app_paths()
@@ -80,24 +89,93 @@ class BacktestLauncher:
         self.center_window()
 
     def setup_styles(self):
-        """Configure custom styles."""
-        style = ttk.Style()
-        style.theme_use('clam')
+        """Use native ttk controls with a consistent dark palette."""
+        style = ttk.Style(self.root)
+        style.theme_use("clam")
+        self.root.configure(background=THEME["bg"])
+        self.root.option_add("*TCombobox*Listbox.background", THEME["input"])
+        self.root.option_add("*TCombobox*Listbox.foreground", THEME["text"])
+        self.root.option_add("*TCombobox*Listbox.selectBackground", THEME["accent_dim"])
+        self.root.option_add("*TCombobox*Listbox.selectForeground", THEME["text"])
+        font = ("Segoe UI" if sys.platform == "win32" else "DejaVu Sans", 10)
+        self.code_font = ("Consolas" if sys.platform == "win32" else "DejaVu Sans Mono", 10)
+        c = THEME
+        style.configure(".", background=c["bg"], foreground=c["text"], font=font,
+                        troughcolor=c["bg"], bordercolor=c["border"], darkcolor=c["border"],
+                        lightcolor=c["border"], selectbackground=c["accent_dim"], selectforeground=c["text"])
+        style.configure("Surface.TFrame", background=c["surface"])
+        style.configure("PanelInner.TFrame", background=c["panel"])
+        style.configure("Panel.TFrame", background=c["panel"], borderwidth=1, relief="solid")
+        style.configure("TSeparator", background=c["border"])
+        style.configure("Title.TLabel", font=(font[0], 20, "bold"))
+        style.configure("Info.TLabel", foreground=c["muted"], font=(font[0], 9))
+        style.configure("Kicker.TLabel", foreground=c["accent"], font=(font[0], 9, "bold"))
+        style.configure("Brand.TLabel", background=c["surface"], font=(font[0], 20, "bold"))
+        style.configure("BrandKicker.TLabel", background=c["surface"], foreground=c["accent"],
+                        font=(font[0], 8, "bold"))
+        style.configure("Badge.TLabel", background=c["accent_dim"], foreground=c["accent"],
+                        font=(font[0], 8, "bold"), padding=(8, 4))
+        style.configure("Surface.TLabel", background=c["surface"])
+        style.configure("SurfaceMuted.TLabel", background=c["surface"], foreground=c["muted"])
+        style.configure("Panel.TLabel", background=c["panel"])
+        style.configure("PanelMuted.TLabel", background=c["panel"], foreground=c["muted"], font=(font[0], 9))
+        style.configure("PanelTitle.TLabel", background=c["panel"], font=(font[0], 15, "bold"))
+        style.configure("PanelKicker.TLabel", background=c["panel"], foreground=c["accent"], font=(font[0], 8, "bold"))
+        style.configure("TLabelframe", background=c["panel"], relief="solid", borderwidth=1)
+        style.configure("TLabelframe.Label", background=c["panel"], foreground=c["text"], font=(font[0], 10, "bold"))
+        style.configure("TNotebook", borderwidth=0, tabmargins=(0, 0, 0, 0))
+        style.configure("TNotebook.Tab", background=c["surface"], padding=(17, 8), font=(font[0], 10, "bold"))
+        style.map("TNotebook.Tab", background=[("selected", c["accent_dim"]), ("active", c["panel"])],
+                  foreground=[("selected", c["accent"]), ("!selected", c["muted"])])
+        style.configure("TButton", padding=(10, 7), background=c["panel"], borderwidth=1,
+                        focusthickness=1, focuscolor=c["accent"])
+        style.map("TButton", background=[("disabled", c["surface"]), ("pressed", c["bg"]), ("active", c["border"])],
+                  foreground=[("disabled", c["muted"])])
+        style.configure("Accent.TButton", background=c["accent"], foreground=c["bg"], font=(font[0], 10, "bold"))
+        style.map("Accent.TButton", background=[("disabled", c["accent_dim"]), ("pressed", c["accent_pressed"]),
+                                               ("active", c["accent_hover"])],
+                  foreground=[("disabled", c["muted"]), ("!disabled", c["bg"])])
+        for control in ("TEntry", "TCombobox"):
+            style.configure(control, fieldbackground=c["input"], background=c["input"],
+                            foreground=c["text"], insertcolor=c["text"], arrowcolor=c["muted"],
+                            padding=(7, 4), borderwidth=1)
+            style.map(control, fieldbackground=[("readonly", c["input"])],
+                      bordercolor=[("focus", c["accent"])])
+        style.configure("TCheckbutton", background=c["panel"], indicatorbackground=c["input"],
+                        indicatormargin=(0, 2, 6, 2))
+        style.map("TCheckbutton", background=[("active", c["panel"])],
+                  indicatorbackground=[("selected", c["accent"]), ("!selected", c["input"])],
+                  indicatorforeground=[("selected", c["bg"])])
+        style.configure("TScrollbar", background=c["border"], arrowcolor=c["muted"])
 
-        # Configure colors
-        style.configure('Title.TLabel', font=('Segoe UI', 16, 'bold'), foreground='#1f77b4')
-        style.configure('Heading.TLabel', font=('Segoe UI', 11, 'bold'))
-        style.configure('Info.TLabel', font=('Segoe UI', 9), foreground='#666666')
-        style.configure('Accent.TButton', font=('Segoe UI', 10, 'bold'))
-        style.configure('Log.TText', font=('Consolas', 9))
+    def code_box(self, parent, *, readonly=False, wrap=tk.NONE):
+        frame = ttk.Frame(parent, style="Panel.TFrame")
+        frame.pack(fill=tk.BOTH, expand=True)
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
+        c = THEME
+        box = tk.Text(frame, wrap=wrap, bg=c["input"], fg=c["text"], insertbackground=c["accent"],
+                      selectbackground=c["accent_dim"], selectforeground=c["text"],
+                      font=self.code_font, borderwidth=0, highlightthickness=1,
+                      highlightcolor=c["accent"], highlightbackground=c["border"], padx=12, pady=10,
+                      undo=not readonly, state=tk.DISABLED if readonly else tk.NORMAL)
+        box.grid(row=0, column=0, sticky=tk.NSEW)
+        bar = ttk.Scrollbar(frame, orient="vertical", command=box.yview)
+        bar.grid(row=0, column=1, sticky=tk.NS)
+        box.configure(yscrollcommand=bar.set)
+        if wrap == tk.NONE:
+            xbar = ttk.Scrollbar(frame, orient="horizontal", command=box.xview)
+            xbar.grid(row=1, column=0, sticky=tk.EW)
+            box.configure(xscrollcommand=xbar.set)
+        return box
 
     def center_window(self):
         """Center window on screen."""
         self.root.update_idletasks()
         width = self.root.winfo_width()
         height = self.root.winfo_height()
-        x = (self.root.winfo_screenwidth() // 2) - (width // 2)
-        y = (self.root.winfo_screenheight() // 2) - (height // 2)
+        x = max(0, (self.root.winfo_screenwidth() - width) // 2)
+        y = max(0, (self.root.winfo_screenheight() - height) // 2)
         self.root.geometry(f'{width}x{height}+{x}+{y}')
 
     def load_config(self):
@@ -118,198 +196,212 @@ class BacktestLauncher:
             messagebox.showerror("Error", f"Failed to save config: {e}")
 
     def create_widgets(self):
-        """Create all UI widgets."""
-        # Main container with notebook (tabs)
+        """Build the shared header, tab navigation, and status strip."""
+        header = ttk.Frame(self.root, style="Surface.TFrame", padding=(25, 17))
+        header.pack(fill=tk.X)
+        mark = tk.Canvas(header, width=46, height=46, bg=THEME["surface"], highlightthickness=0)
+        mark.pack(side=tk.LEFT, padx=(0, 13))
+        mark.create_rectangle(3, 3, 43, 43, fill=THEME["accent_dim"], outline=THEME["border"])
+        mark.create_line(11, 32, 18, 24, 25, 28, 35, 15, fill=THEME["accent"], width=2)
+        mark.create_oval(33, 13, 37, 17, fill=THEME["accent"], outline="")
+        words = ttk.Frame(header, style="Surface.TFrame")
+        words.pack(side=tk.LEFT)
+        ttk.Label(words, text="QUANT RESEARCH", style="BrandKicker.TLabel").pack(anchor=tk.W)
+        ttk.Label(words, text="Backtesting Engine", style="Brand.TLabel").pack(anchor=tk.W)
+        ttk.Label(header, text="DESKTOP WORKSPACE", style="Badge.TLabel").pack(side=tk.RIGHT)
+        ttk.Separator(self.root).pack(fill=tk.X)
+
+        status = ttk.Frame(self.root, style="Surface.TFrame", padding=(25, 9))
+        status.pack(side=tk.BOTTOM, fill=tk.X)
+        self.status_var = tk.StringVar(value="Ready")
+        ttk.Label(status, text="ENGINE", style="Badge.TLabel").pack(side=tk.LEFT, padx=(0, 9))
+        ttk.Label(status, textvariable=self.status_var, style="Surface.TLabel").pack(side=tk.LEFT)
+        ttk.Label(status, text="Local research workspace", style="SurfaceMuted.TLabel").pack(side=tk.RIGHT)
+
         self.notebook = ttk.Notebook(self.root)
-        self.notebook.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
-
-        # Tab 1: Dashboard Launcher
+        self.notebook.pack(fill=tk.BOTH, expand=True, padx=23, pady=(13, 12))
+        self.notebook.enable_traversal()
         self.create_dashboard_tab()
-
-        # Tab 2: CLI Backtest Runner
         self.create_backtest_tab()
-
-        # Tab 3: Configuration
         self.create_config_tab()
-
-        # Tab 4: Logs/Output
         self.create_log_tab()
 
-        # Status bar
-        self.status_var = tk.StringVar(value="Ready")
-        status_bar = ttk.Label(self.root, textvariable=self.status_var, relief=tk.SUNKEN, anchor=tk.W)
-        status_bar.pack(fill=tk.X, side=tk.BOTTOM, padx=10, pady=(0, 10))
+    def page_heading(self, parent, label, title, detail):
+        group = ttk.Frame(parent)
+        group.pack(fill=tk.X, pady=(0, 15))
+        ttk.Label(group, text=label, style="Kicker.TLabel").pack(anchor=tk.W)
+        ttk.Label(group, text=title, style="Title.TLabel").pack(anchor=tk.W, pady=(1, 3))
+        ttk.Label(group, text=detail, style="Info.TLabel").pack(anchor=tk.W)
+        return group
 
     def create_dashboard_tab(self):
-        """Create the dashboard launcher tab."""
-        frame = ttk.Frame(self.notebook, padding=20)
-        self.notebook.add(frame, text="Dashboard")
+        frame = ttk.Frame(self.notebook, padding=(4, 17, 4, 3))
+        self.notebook.add(frame, text="Overview", underline=0)
+        self.page_heading(frame, "01 / WORKSPACE", "Strategy dashboard",
+                          "Explore equity curves, benchmark performance, and trade results in your browser.")
 
-        # Title
-        ttk.Label(frame, text="Interactive Dashboard", style='Title.TLabel').pack(pady=(0, 10))
-        ttk.Label(frame, text="Launch the Streamlit-based interactive dashboard for visual backtesting",
-                  style='Info.TLabel', wraplength=600).pack(pady=(0, 20))
+        grid = ttk.Frame(frame)
+        grid.pack(fill=tk.BOTH, expand=True)
+        grid.columnconfigure(0, minsize=310, weight=2, uniform="overview")
+        grid.columnconfigure(1, minsize=330, weight=3, uniform="overview")
+        grid.rowconfigure(0, weight=1)
 
-        # Dashboard options
-        options_frame = ttk.LabelFrame(frame, text="Dashboard Options", padding=15)
-        options_frame.pack(fill=tk.X, pady=10)
-
-        # Port
-        port_frame = ttk.Frame(options_frame)
-        port_frame.pack(fill=tk.X, pady=5)
-        ttk.Label(port_frame, text="Port:", width=15).pack(side=tk.LEFT)
+        settings = ttk.Frame(grid, style="Panel.TFrame", padding=20)
+        settings.grid(row=0, column=0, sticky=tk.NSEW, padx=(0, 10))
+        ttk.Label(settings, text="BROWSER DASHBOARD", style="PanelKicker.TLabel").pack(anchor=tk.W)
+        ttk.Label(settings, text="Launch settings", style="PanelTitle.TLabel").pack(anchor=tk.W, pady=(4, 5))
+        ttk.Label(settings, text="The dashboard runs locally on this computer.",
+                  style="PanelMuted.TLabel", wraplength=240).pack(anchor=tk.W, pady=(0, 14))
+        ttk.Label(settings, text="Local port", style="Panel.TLabel").pack(anchor=tk.W)
+        port = ttk.Frame(settings, style="PanelInner.TFrame")
+        port.pack(fill=tk.X, pady=(5, 10))
         self.dashboard_port = tk.StringVar(value="8501")
-        ttk.Entry(port_frame, textvariable=self.dashboard_port, width=10).pack(side=tk.LEFT, padx=5)
-        ttk.Label(port_frame, text="(Default: 8501)", style='Info.TLabel').pack(side=tk.LEFT)
-
-        # Browser option
+        ttk.Entry(port, textvariable=self.dashboard_port, width=9).pack(side=tk.LEFT, padx=(0, 9))
+        ttk.Label(port, text="Default: 8501", style="PanelMuted.TLabel").pack(side=tk.LEFT)
         self.open_browser = tk.BooleanVar(value=True)
-        ttk.Checkbutton(options_frame, text="Open browser automatically", variable=self.open_browser).pack(anchor=tk.W, pady=5)
+        ttk.Checkbutton(settings, text="Open my browser automatically", variable=self.open_browser).pack(anchor=tk.W)
+        actions = ttk.Frame(settings, style="PanelInner.TFrame")
+        actions.pack(fill=tk.X, pady=(20, 0))
+        self.dashboard_btn = ttk.Button(actions, text="Launch dashboard", style="Accent.TButton",
+                                         command=self.launch_dashboard)
+        self.dashboard_btn.pack(side=tk.LEFT)
+        self.stop_dashboard_btn = ttk.Button(actions, text="Stop", command=self.stop_process, state=tk.DISABLED)
+        self.stop_dashboard_btn.pack(side=tk.LEFT, padx=(8, 0))
 
-        # Launch button
-        btn_frame = ttk.Frame(frame)
-        btn_frame.pack(pady=20)
-        self.dashboard_btn = ttk.Button(btn_frame, text="Launch Dashboard", style='Accent.TButton',
-                                         command=self.launch_dashboard, width=25)
-        self.dashboard_btn.pack(side=tk.LEFT, padx=5)
+        preview = ttk.Frame(grid, style="Panel.TFrame", padding=20)
+        preview.grid(row=0, column=1, sticky=tk.NSEW, padx=(4, 0))
+        ttk.Label(preview, text="ANALYSIS PREVIEW", style="PanelKicker.TLabel").pack(anchor=tk.W)
+        ttk.Label(preview, text="Equity curve", style="PanelTitle.TLabel").pack(anchor=tk.W, pady=(4, 4))
+        ttk.Label(preview, text="Illustration only. No market data is shown.",
+                  style="PanelMuted.TLabel").pack(anchor=tk.W)
+        chart = tk.Canvas(preview, bg=THEME["panel"], height=110, highlightthickness=0, takefocus=False)
+        chart.pack(fill=tk.BOTH, expand=True, pady=(8, 2))
+        chart.bind("<Configure>", self.draw_preview)
+        ttk.Label(preview, text="Benchmark comparison  /  Drawdown  /  Trade analysis",
+                  style="PanelMuted.TLabel", wraplength=300).pack(anchor=tk.W)
 
-        self.stop_dashboard_btn = ttk.Button(btn_frame, text="Stop Dashboard", command=self.stop_process,
-                                              state=tk.DISABLED, width=15)
-        self.stop_dashboard_btn.pack(side=tk.LEFT, padx=5)
-
-        # Info
-        info_text = (
-            "The dashboard provides:\n"
-            "- Interactive equity curves with benchmark comparison\n"
-            "- Price charts with buy/sell signals\n"
-            "- Monthly returns heatmap\n"
-            "- Trade P&L distribution and analysis\n"
-            "- Rolling Sharpe and drawdown metrics\n"
-            "- CSV/JSON export of results"
-        )
-        ttk.Label(frame, text=info_text, style='Info.TLabel', justify=tk.LEFT).pack(pady=20, anchor=tk.W)
+    def draw_preview(self, event):
+        chart = event.widget
+        width, height = event.width, event.height
+        chart.delete("all")
+        if min(width, height) < 30:
+            return
+        left, top, right, bottom = 4, 10, width - 5, height - 12
+        def point(i, v, n):
+            return left + i * (right - left) / (n - 1), bottom - v * (bottom - top)
+        for y in (.0, .25, .5, .75, 1.0):
+            _, height_at = point(0, y, 2)
+            chart.create_line(left, height_at, right, height_at, fill=THEME["border"])
+        reference = [.22, .25, .24, .32, .35, .31, .40, .38, .43, .41, .46, .53]
+        equity = [.14, .25, .23, .42, .37, .52, .47, .64, .60, .79, .73, .92]
+        def coords(values):
+            return [v for i, sample in enumerate(values) for v in point(i, sample, len(values))]
+        points = coords(equity)
+        chart.create_polygon(left, bottom, *points, right, bottom, fill=THEME["accent_dim"], outline="")
+        chart.create_line(*coords(reference), fill=THEME["muted"], dash=(4, 5), width=1)
+        chart.create_line(*points, fill=THEME["accent"], width=2)
 
     def create_backtest_tab(self):
-        """Create the CLI backtest runner tab."""
-        frame = ttk.Frame(self.notebook, padding=20)
-        self.notebook.add(frame, text="Run Backtest")
+        frame = ttk.Frame(self.notebook, padding=(4, 17, 4, 3))
+        self.notebook.add(frame, text="Backtest", underline=0)
+        self.page_heading(frame, "02 / SIMULATION", "Run a backtest",
+                          "Choose the market data, strategy, and trading assumptions for this run.")
 
-        # Title
-        ttk.Label(frame, text="Command-Line Backtest Runner", style='Title.TLabel').pack(pady=(0, 10))
-        ttk.Label(frame, text="Configure and run backtests with full parameter control",
-                  style='Info.TLabel', wraplength=600).pack(pady=(0, 20))
+        controls = ttk.Frame(frame, padding=(0, 8, 0, 0))
+        controls.pack(side=tk.BOTTOM, fill=tk.X)
+        self.run_btn = ttk.Button(controls, text="Run backtest", style="Accent.TButton", command=self.run_backtest)
+        self.run_btn.pack(side=tk.LEFT)
+        self.stop_btn = ttk.Button(controls, text="Stop", command=self.stop_process, state=tk.DISABLED)
+        self.stop_btn.pack(side=tk.LEFT, padx=8)
+        ttk.Button(controls, text="View output", command=lambda: self.notebook.select(self.log_page)).pack(side=tk.RIGHT)
 
-        # Create scrollable frame for inputs
-        canvas = tk.Canvas(frame)
+        # Keep actions visible while the parameters scroll.
+        canvas = tk.Canvas(frame, bg=THEME["bg"], highlightthickness=0)
         scrollbar = ttk.Scrollbar(frame, orient="vertical", command=canvas.yview)
-        scrollable_frame = ttk.Frame(canvas)
-
-        scrollable_frame.bind(
-            "<Configure>",
-            lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
-        )
-
-        canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
+        content = ttk.Frame(canvas)
+        window = canvas.create_window((0, 0), window=content, anchor="nw")
+        content.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(window, width=event.width))
         canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 6))
+        content.columnconfigure((0, 1), weight=1, uniform="setup")
+        self.backtest_canvas = canvas
+        self.root.bind("<MouseWheel>", self.scroll_backtest, add="+")
+        self.root.bind("<Button-4>", self.scroll_backtest, add="+")
+        self.root.bind("<Button-5>", self.scroll_backtest, add="+")
 
-        canvas.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
-
-        # Data Settings
-        data_frame = ttk.LabelFrame(scrollable_frame, text="Data Settings", padding=15)
-        data_frame.pack(fill=tk.X, pady=10)
-
-        # Symbols
-        ttk.Label(data_frame, text="Symbols (comma-separated):").grid(row=0, column=0, sticky=tk.W, pady=5)
-        default_symbols = ",".join(self.config.get('data', {}).get('stock_symbols', ['SPY'])[:5])
-        self.symbols_var = tk.StringVar(value=default_symbols)
-        ttk.Entry(data_frame, textvariable=self.symbols_var, width=50).grid(row=0, column=1, sticky=tk.EW, padx=5, pady=5)
-
-        # Date range
-        ttk.Label(data_frame, text="Start Date:").grid(row=1, column=0, sticky=tk.W, pady=5)
-        self.start_date_var = tk.StringVar(value=self.config.get('data', {}).get('default_start_date', '2023-01-01'))
-        ttk.Entry(data_frame, textvariable=self.start_date_var, width=15).grid(row=1, column=1, sticky=tk.W, padx=5, pady=5)
-
-        ttk.Label(data_frame, text="End Date:").grid(row=2, column=0, sticky=tk.W, pady=5)
-        self.end_date_var = tk.StringVar(value=datetime.now().strftime('%Y-%m-%d'))
-        ttk.Entry(data_frame, textvariable=self.end_date_var, width=15).grid(row=2, column=1, sticky=tk.W, padx=5, pady=5)
-
-        # Interval
-        ttk.Label(data_frame, text="Interval:").grid(row=3, column=0, sticky=tk.W, pady=5)
+        data = ttk.LabelFrame(content, text="01  Market data", padding=(12, 8))
+        data.grid(row=0, column=0, sticky=tk.NSEW, padx=(0, 6), pady=(0, 9))
+        data.columnconfigure(1, weight=1)
+        defaults = self.config.get("data", {})
+        self.symbols_var = tk.StringVar(value=",".join(defaults.get("stock_symbols", ["SPY"])[:5]))
+        self.start_date_var = tk.StringVar(value=defaults.get("default_start_date", "2023-01-01"))
+        self.end_date_var = tk.StringVar(value=datetime.now().strftime("%Y-%m-%d"))
         self.interval_var = tk.StringVar(value="1d")
-        ttk.Combobox(data_frame, textvariable=self.interval_var, values=["1d", "1h", "15m", "5m"], width=10, state="readonly").grid(row=3, column=1, sticky=tk.W, padx=5, pady=5)
+        self.field(data, "Symbols", self.symbols_var, 0)
+        self.field(data, "Start (YYYY-MM-DD)", self.start_date_var, 1)
+        self.field(data, "End (YYYY-MM-DD)", self.end_date_var, 2)
+        self.field(data, "Interval", self.interval_var, 3, options=("1d", "1h", "15m", "5m"))
 
-        data_frame.columnconfigure(1, weight=1)
-
-        # Strategy Settings
-        strat_frame = ttk.LabelFrame(scrollable_frame, text="Strategy Settings", padding=15)
-        strat_frame.pack(fill=tk.X, pady=10)
-
-        ttk.Label(strat_frame, text="Strategy:").grid(row=0, column=0, sticky=tk.W, pady=5)
+        strategy = ttk.LabelFrame(content, text="02  Strategy", padding=(12, 8))
+        strategy.grid(row=0, column=1, sticky=tk.NSEW, padx=(6, 0), pady=(0, 9))
+        strategy.columnconfigure(1, weight=1)
         self.strategy_var = tk.StringVar(value="moving_average")
-        strategy_combo = ttk.Combobox(strat_frame, textvariable=self.strategy_var,
-                                       values=["moving_average", "rsi", "breakout", "bollinger"], width=20, state="readonly")
-        strategy_combo.grid(row=0, column=1, sticky=tk.W, padx=5, pady=5)
-        strategy_combo.bind('<<ComboboxSelected>>', self.on_strategy_change)
-
-        # Strategy parameters frame (dynamic)
-        self.strat_params_frame = ttk.Frame(strat_frame)
-        self.strat_params_frame.grid(row=1, column=0, columnspan=2, sticky=tk.EW, pady=10)
+        selector = self.field(strategy, "Strategy", self.strategy_var, 0,
+                              options=("moving_average", "rsi", "breakout", "bollinger"))
+        selector.bind("<<ComboboxSelected>>", self.on_strategy_change)
+        self.strat_params_frame = ttk.Frame(strategy, style="PanelInner.TFrame")
+        self.strat_params_frame.grid(row=1, column=0, columnspan=2, sticky=tk.EW, pady=(3, 0))
         self.create_strategy_params("moving_average")
 
-        strat_frame.columnconfigure(1, weight=1)
-
-        # Backtest Settings
-        bt_frame = ttk.LabelFrame(scrollable_frame, text="Backtest Settings", padding=15)
-        bt_frame.pack(fill=tk.X, pady=10)
-
-        ttk.Label(bt_frame, text="Initial Capital:").grid(row=0, column=0, sticky=tk.W, pady=5)
-        self.capital_var = tk.StringVar(value=str(self.config.get('backtest', {}).get('initial_capital', 100000)))
-        ttk.Entry(bt_frame, textvariable=self.capital_var, width=15).grid(row=0, column=1, sticky=tk.W, padx=5, pady=5)
-
-        ttk.Label(bt_frame, text="Commission (%):").grid(row=1, column=0, sticky=tk.W, pady=5)
-        self.commission_var = tk.StringVar(value=str(self.config.get('backtest', {}).get('commission_per_trade', 0.001) * 100))
-        ttk.Entry(bt_frame, textvariable=self.commission_var, width=15).grid(row=1, column=1, sticky=tk.W, padx=5, pady=5)
-
-        ttk.Label(bt_frame, text="Slippage (bps):").grid(row=2, column=0, sticky=tk.W, pady=5)
-        self.slippage_var = tk.StringVar(value=str(self.config.get('backtest', {}).get('slippage_bps', 5)))
-        ttk.Entry(bt_frame, textvariable=self.slippage_var, width=15).grid(row=2, column=1, sticky=tk.W, padx=5, pady=5)
-
-        ttk.Label(bt_frame, text="Position Size (0-1):").grid(row=3, column=0, sticky=tk.W, pady=5)
+        assumptions = ttk.LabelFrame(content, text="03  Trading assumptions", padding=(12, 8))
+        assumptions.grid(row=1, column=0, columnspan=2, sticky=tk.EW)
+        assumptions.columnconfigure((1, 3), weight=1, uniform="assumptions")
+        cfg = self.config.get("backtest", {})
+        self.capital_var = tk.StringVar(value=str(cfg.get("initial_capital", 100000)))
+        self.commission_var = tk.StringVar(value=str(cfg.get("commission_per_trade", 0.001) * 100))
+        self.slippage_var = tk.StringVar(value=str(cfg.get("slippage_bps", 5)))
         self.position_size_var = tk.StringVar(value="0.95")
-        ttk.Entry(bt_frame, textvariable=self.position_size_var, width=15).grid(row=3, column=1, sticky=tk.W, padx=5, pady=5)
-
-        # Benchmark
-        ttk.Label(bt_frame, text="Benchmark Symbol:").grid(row=4, column=0, sticky=tk.W, pady=5)
-        self.benchmark_var = tk.StringVar(value=self.config.get('backtest', {}).get('benchmark_symbol', 'SPY'))
-        ttk.Entry(bt_frame, textvariable=self.benchmark_var, width=15).grid(row=4, column=1, sticky=tk.W, padx=5, pady=5)
-
+        self.benchmark_var = tk.StringVar(value=cfg.get("benchmark_symbol", "SPY"))
         self.compare_benchmark_var = tk.BooleanVar(value=True)
-        ttk.Checkbutton(bt_frame, text="Compare with benchmark", variable=self.compare_benchmark_var).grid(row=5, column=0, columnspan=2, sticky=tk.W, pady=5)
-
-        # Output
-        ttk.Label(bt_frame, text="Output File (optional):").grid(row=6, column=0, sticky=tk.W, pady=5)
-        output_frame = ttk.Frame(bt_frame)
-        output_frame.grid(row=6, column=1, sticky=tk.EW, padx=5, pady=5)
         self.output_var = tk.StringVar()
-        ttk.Entry(output_frame, textvariable=self.output_var, width=35).pack(side=tk.LEFT, fill=tk.X, expand=True)
-        ttk.Button(output_frame, text="Browse", command=self.browse_output).pack(side=tk.LEFT, padx=5)
+        self.field(assumptions, "Initial capital", self.capital_var, 0)
+        self.field(assumptions, "Commission (%)", self.commission_var, 0, col=2)
+        self.field(assumptions, "Slippage (bps)", self.slippage_var, 1)
+        self.field(assumptions, "Position size (0–1)", self.position_size_var, 1, col=2)
+        self.field(assumptions, "Benchmark", self.benchmark_var, 2)
+        ttk.Checkbutton(assumptions, text="Compare with benchmark", variable=self.compare_benchmark_var).grid(
+            row=2, column=2, columnspan=2, sticky=tk.W, padx=(9, 0))
+        ttk.Label(assumptions, text="Export file (optional)", style="Panel.TLabel").grid(
+            row=3, column=0, sticky=tk.W, pady=3)
+        output = ttk.Frame(assumptions, style="PanelInner.TFrame")
+        output.grid(row=3, column=1, columnspan=3, sticky=tk.EW, padx=(9, 0), pady=3)
+        ttk.Entry(output, textvariable=self.output_var).pack(side=tk.LEFT, fill=tk.X, expand=True)
+        ttk.Button(output, text="Browse…", command=self.browse_output).pack(side=tk.LEFT, padx=(7, 0))
 
-        bt_frame.columnconfigure(1, weight=1)
+    def field(self, parent, title, variable, row, col=0, options=None):
+        ttk.Label(parent, text=title, style="Panel.TLabel").grid(
+            row=row, column=col, sticky=tk.W, padx=((8 if col else 0), 0), pady=3)
+        if options:
+            field = ttk.Combobox(parent, textvariable=variable, values=options, state="readonly", width=12)
+        else:
+            field = ttk.Entry(parent, textvariable=variable, width=12)
+        field.grid(row=row, column=col + 1, sticky=tk.EW, padx=(9, 0), pady=3)
+        return field
 
-        # Action buttons
-        btn_frame = ttk.Frame(scrollable_frame)
-        btn_frame.pack(fill=tk.X, pady=20)
-
-        self.run_btn = ttk.Button(btn_frame, text="Run Backtest", style='Accent.TButton',
-                                   command=self.run_backtest, width=20)
-        self.run_btn.pack(side=tk.LEFT, padx=5)
-
-        self.stop_btn = ttk.Button(btn_frame, text="Stop", command=self.stop_process,
-                                    state=tk.DISABLED, width=15)
-        self.stop_btn.pack(side=tk.LEFT, padx=5)
-
-        ttk.Button(btn_frame, text="Clear Output", command=self.clear_log, width=15).pack(side=tk.LEFT, padx=5)
+    def scroll_backtest(self, event):
+        canvas = self.backtest_canvas
+        if not canvas.winfo_ismapped() or isinstance(event.widget, ttk.Combobox):
+            return
+        target = event.widget
+        while target is not None and target is not canvas:
+            target = getattr(target, "master", None)
+        if target is None:
+            return
+        up = getattr(event, "num", 0) == 4 or getattr(event, "delta", 0) > 0
+        canvas.yview_scroll(-2 if up else 2, "units")
+        return "break"
 
     def create_strategy_params(self, strategy_name):
         """Create strategy-specific parameter inputs."""
@@ -346,17 +438,17 @@ class BacktestLauncher:
 
         params = params_config.get(strategy_name, [])
         for i, (label, key, default, extra) in enumerate(params):
-            ttk.Label(self.strat_params_frame, text=f"{label}:").grid(row=i, column=0, sticky=tk.W, pady=3, padx=5)
+            ttk.Label(self.strat_params_frame, style="Panel.TLabel", text=label).grid(row=i, column=0, sticky=tk.W, pady=3, padx=5)
             var = tk.StringVar(value=default)
             self.strat_param_vars[key] = var
 
             if isinstance(extra, list):  # Combobox
-                ttk.Combobox(self.strat_params_frame, textvariable=var, values=extra, width=15, state="readonly").grid(row=i, column=1, sticky=tk.W, padx=5, pady=3)
+                ttk.Combobox(self.strat_params_frame, textvariable=var, values=extra, width=9, state="readonly").grid(row=i, column=1, sticky=tk.W, padx=5, pady=3)
             else:  # Entry with hint
-                entry_frame = ttk.Frame(self.strat_params_frame)
+                entry_frame = ttk.Frame(self.strat_params_frame, style="PanelInner.TFrame")
                 entry_frame.grid(row=i, column=1, sticky=tk.W, padx=5, pady=3)
-                ttk.Entry(entry_frame, textvariable=var, width=15).pack(side=tk.LEFT)
-                ttk.Label(entry_frame, text=f"({extra})", style='Info.TLabel').pack(side=tk.LEFT, padx=3)
+                ttk.Entry(entry_frame, textvariable=var, width=9).pack(side=tk.LEFT)
+                ttk.Label(entry_frame, text=f"({extra})", style='PanelMuted.TLabel').pack(side=tk.LEFT, padx=3)
 
     def on_strategy_change(self, event=None):
         """Handle strategy selection change."""
@@ -373,32 +465,19 @@ class BacktestLauncher:
             self.output_var.set(filename)
 
     def create_config_tab(self):
-        """Create the configuration editor tab."""
-        frame = ttk.Frame(self.notebook, padding=20)
-        self.notebook.add(frame, text="Configuration")
+        frame = ttk.Frame(self.notebook, padding=(4, 17, 4, 3))
+        self.notebook.add(frame, text="Configuration", underline=0)
+        self.page_heading(frame, "03 / SETTINGS", "Configuration",
+                          "Edit config.yaml, validate your changes, then save them for future runs.")
 
-        ttk.Label(frame, text="Configuration Editor", style='Title.TLabel').pack(pady=(0, 10))
-        ttk.Label(frame, text="Edit config.yaml directly. Click Save Config to keep changes.",
-                  style='Info.TLabel').pack(pady=(0, 10))
-
-        # Text editor for config
-        editor_frame = ttk.Frame(frame)
-        editor_frame.pack(fill=tk.BOTH, expand=True)
-
-        self.config_text = scrolledtext.ScrolledText(editor_frame, wrap=tk.NONE, font=('Consolas', 10))
-        self.config_text.pack(fill=tk.BOTH, expand=True)
-
-        # Load current config
-        with self.config_path.open("r", encoding="utf-8") as f:
-            self.config_text.insert(tk.END, f.read())
-
-        # Buttons
-        btn_frame = ttk.Frame(frame)
-        btn_frame.pack(fill=tk.X, pady=10)
-
-        ttk.Button(btn_frame, text="Save Config", command=self.save_config_from_editor, style='Accent.TButton').pack(side=tk.LEFT, padx=5)
-        ttk.Button(btn_frame, text="Reload", command=self.reload_config).pack(side=tk.LEFT, padx=5)
-        ttk.Button(btn_frame, text="Validate YAML", command=self.validate_yaml).pack(side=tk.LEFT, padx=5)
+        controls = ttk.Frame(frame, padding=(0, 8, 0, 0))
+        controls.pack(side=tk.BOTTOM, fill=tk.X)
+        ttk.Button(controls, text="Save configuration", command=self.save_config_from_editor,
+                   style="Accent.TButton").pack(side=tk.LEFT)
+        ttk.Button(controls, text="Validate YAML", command=self.validate_yaml).pack(side=tk.LEFT, padx=8)
+        ttk.Button(controls, text="Reload from disk", command=self.reload_config).pack(side=tk.LEFT)
+        self.config_text = self.code_box(frame)
+        self.config_text.insert(tk.END, self.config_path.read_text(encoding="utf-8"))
 
     def save_config_from_editor(self):
         """Save config from text editor."""
@@ -434,27 +513,20 @@ class BacktestLauncher:
             messagebox.showerror("Invalid YAML", f"Error: {e}")
 
     def create_log_tab(self):
-        """Create the log/output tab."""
-        frame = ttk.Frame(self.notebook, padding=10)
-        self.notebook.add(frame, text="Output Log")
-
-        # Log display
-        self.log_text = scrolledtext.ScrolledText(frame, wrap=tk.WORD, font=('Consolas', 9), state=tk.DISABLED)
-        self.log_text.pack(fill=tk.BOTH, expand=True)
-
-        # Configure tags for colored output
-        self.log_text.tag_config("INFO", foreground="#000000")
-        self.log_text.tag_config("SUCCESS", foreground="#008000")
-        self.log_text.tag_config("ERROR", foreground="#FF0000")
-        self.log_text.tag_config("WARNING", foreground="#FFA500")
-        self.log_text.tag_config("COMMAND", foreground="#0000FF")
-
-        # Buttons
-        btn_frame = ttk.Frame(frame)
-        btn_frame.pack(fill=tk.X, pady=5)
-
-        ttk.Button(btn_frame, text="Clear Log", command=self.clear_log).pack(side=tk.LEFT, padx=5)
-        ttk.Button(btn_frame, text="Save Log", command=self.save_log).pack(side=tk.LEFT, padx=5)
+        frame = ttk.Frame(self.notebook, padding=(4, 17, 4, 3))
+        self.log_page = frame
+        self.notebook.add(frame, text="Output log", underline=1)
+        self.page_heading(frame, "04 / OUTPUT", "Output log",
+                          "See dashboard and backtest messages, then save them to a text file if needed.")
+        actions = ttk.Frame(frame, padding=(0, 8, 0, 0))
+        actions.pack(side=tk.BOTTOM, fill=tk.X)
+        ttk.Button(actions, text="Save log", command=self.save_log).pack(side=tk.LEFT)
+        ttk.Button(actions, text="Clear log", command=self.clear_log).pack(side=tk.LEFT, padx=8)
+        self.log_text = self.code_box(frame, readonly=True, wrap=tk.WORD)
+        for tag, tone in {"INFO": "text", "SUCCESS": "success", "ERROR": "error",
+                          "WARNING": "warning", "COMMAND": "accent"}.items():
+            self.log_text.tag_config(tag, foreground=THEME[tone])
+        self.log("Engine ready. Run a backtest or launch the dashboard.")
 
     def log(self, message, level="INFO"):
         """Add message to log."""
@@ -498,21 +570,21 @@ class BacktestLauncher:
             return
 
         self.dashboard_btn.config(state=tk.DISABLED)
-        self.stop_dashboard_btn.config(state=tk.NORMAL)
+        self.run_btn.config(state=tk.DISABLED)
         self.status_var.set("Launching dashboard...")
 
         self.log(f"Starting dashboard on port {port}...", "COMMAND")
 
+        headless = "false" if self.open_browser.get() else "true"
+        cmd = child_command("--dashboard-child", [
+            "run", str(self.src_dir / "dashboard.py"), "--server.port", port,
+            "--server.address", "127.0.0.1", "--server.headless", headless,
+            "--browser.gatherUsageStats", "false", "--global.developmentMode", "false",
+        ])
+
         def run_dashboard():
-            dashboard_path = self.src_dir / "dashboard.py"
-            cmd = [sys.executable, "-m", "streamlit", "run", str(dashboard_path),
-                   "--server.port", port, "--server.headless", "false"]
-
-            if not self.open_browser.get():
-                cmd.extend(["--server.headless", "true"])
-
             try:
-                self.current_process = subprocess.Popen(
+                proc = subprocess.Popen(
                     cmd,
                     cwd=str(self.base_dir),
                     stdout=subprocess.PIPE,
@@ -521,13 +593,16 @@ class BacktestLauncher:
                     bufsize=1,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
                 )
+                self.current_process = proc
+                self.root.after(0, self.stop_dashboard_btn.config, {"state": tk.NORMAL})
 
                 # Read output
-                for line in iter(self.current_process.stdout.readline, ''):
+                for line in iter(proc.stdout.readline, ''):
                     if line:
                         self.root.after(0, lambda l=line: self.log(l.strip(), "INFO"))
 
-                self.current_process.wait()
+                proc.stdout.close()
+                proc.wait()
                 self.root.after(0, self.on_process_complete)
 
             except Exception as e:
@@ -600,14 +675,14 @@ class BacktestLauncher:
             cmd.extend(["--output", self.output_var.get()])
 
         self.run_btn.config(state=tk.DISABLED)
-        self.stop_btn.config(state=tk.NORMAL)
+        self.dashboard_btn.config(state=tk.DISABLED)
         self.status_var.set("Running backtest...")
 
         self.log(f"Running: {' '.join(cmd)}", "COMMAND")
 
         def run_backtest_thread():
             try:
-                self.current_process = subprocess.Popen(
+                proc = subprocess.Popen(
                     cmd,
                     cwd=str(self.base_dir),
                     stdout=subprocess.PIPE,
@@ -616,8 +691,10 @@ class BacktestLauncher:
                     bufsize=1,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
                 )
+                self.current_process = proc
+                self.root.after(0, self.stop_btn.config, {"state": tk.NORMAL})
 
-                for line in iter(self.current_process.stdout.readline, ''):
+                for line in iter(proc.stdout.readline, ''):
                     if line:
                         level = "INFO"
                         if "ERROR" in line.upper() or "FAIL" in line.upper():
@@ -628,7 +705,8 @@ class BacktestLauncher:
                             level = "SUCCESS"
                         self.root.after(0, lambda l=line, lv=level: self.log(l.strip(), lv))
 
-                self.current_process.wait()
+                proc.stdout.close()
+                proc.wait()
                 self.root.after(0, self.on_process_complete)
 
             except Exception as e:
@@ -642,8 +720,10 @@ class BacktestLauncher:
         """Stop current running process."""
         if self.current_process and self.current_process.poll() is None:
             self.current_process.terminate()
-            self.log("Process terminated by user", "WARNING")
-            self.on_process_complete()
+            self.stop_btn.config(state=tk.DISABLED)
+            self.stop_dashboard_btn.config(state=tk.DISABLED)
+            self.status_var.set("Stopping process...")
+            self.log("Stop requested", "WARNING")
 
     def on_process_complete(self):
         """Handle process completion."""
