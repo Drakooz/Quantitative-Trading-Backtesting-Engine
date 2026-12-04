@@ -258,6 +258,17 @@ MIT License - Feel free to use for personal or commercial projects.
 ## Disclaimer
 
 **This software is for educational and research purposes only.** Past performance does not guarantee future results. Trading involves substantial risk of loss and is not suitable for every investor. Never trade with money you cannot afford to lose.
+## Desktop workspace
+
+The app opens directly to **New backtest**. Choose data and a strategy,
+then click **Run backtest**. Capital, trading costs, benchmark comparison,
+and a CSV/JSON destination are under **Show run options**. Completed runs
+and failures appear in **Run output** without an extra click.
+
+**Dashboard** opens the local browser workspace for charts and CSV exports.
+**Settings** edits saved defaults; reopen the app to apply them to the setup
+form. Hover over a desktop button or focus it with Tab for a short explanation.
+
 ## Windows desktop build
 
 For the [Windows release](https://github.com/Drakooz/Quantitative-Trading-Backtesting-Engine/releases/latest),
@@ -282,3 +293,17 @@ The executable stores its settings in
 `%LOCALAPPDATA%\QuantBacktestEngine\config.yaml`. Upgrading does not overwrite
 these settings. The safer cache filenames are different in this release, so
 the app may re-download historical prices the first time you run a backtest.
+
+### Market watchlist
+
+In the browser dashboard, turn on **Market watchlist** to see recent USD
+prices for popular US stocks and cryptocurrencies. The watchlist is off by
+default and does not affect the historical prices used in backtests. When
+enabled, it refreshes about once a minute while the dashboard is open
+(Streamlit 1.37+); **Refresh prices** also works manually.
+
+Prices are the latest available one-minute bar closes from Yahoo Finance, not
+streaming quotes. The table shows each bar's UTC start time. US stocks use
+regular-session prices, so the last session's price may remain visible after
+hours. If a refresh fails, earlier prices are marked **Last available**;
+missing prices are never filled with estimates.

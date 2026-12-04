@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """
-GUI Launcher for Quantitative Trading Backtesting Engine
+Desktop workspace for Quantitative Trading Backtesting Engine
 
-A simple Tkinter-based frontend that provides easy access to:
+A Tkinter workspace for:
 - CLI backtesting
 - Interactive Streamlit dashboard
 - Configuration management
@@ -21,12 +21,66 @@ from datetime import datetime
 
 
 THEME = {
-    "bg": "#0C1322", "surface": "#111B2C", "panel": "#162235",
-    "input": "#0E192B", "border": "#344660", "text": "#EAF1FC",
-    "muted": "#A9BBD4", "accent": "#67E8F9", "accent_dim": "#16394A",
-    "accent_hover": "#A5F3FC", "accent_pressed": "#3BC5DA",
-    "success": "#86EFAC", "warning": "#FCD675", "error": "#FDA4AF",
+    "bg": "#EFF3F9", "surface": "#F7F9FC", "panel": "#FFFFFF",
+    "input": "#F4F7FB", "border": "#CBD6E6", "text": "#18263F",
+    "muted": "#50617A", "accent": "#2855D9", "accent_dim": "#E5ECFF",
+    "accent_hover": "#2048BE", "accent_pressed": "#173892",
+    "success": "#156246", "warning": "#884D07", "error": "#A63243",
+    "rail": "#141E34", "rail_hover": "#223350", "rail_text": "#D7E3FB",
 }
+
+STRATEGIES = {
+    "moving_average": ("Moving average crossover", "Compare a fast and slow moving average to follow trends."),
+    "rsi": ("RSI mean reversion", "Look for reversals when momentum reaches an extreme."),
+    "breakout": ("Price breakout", "Look for a move outside a recent trading range."),
+    "bollinger": ("Bollinger Bands", "Look for price moves relative to volatility bands."),
+}
+
+
+class ButtonTip:
+    """Keep one lightweight, delayed tooltip per button. Never take focus."""
+
+    def __init__(self, widget, text):
+        self.widget, self.text = widget, text
+        self.timer = self.popup = None
+        for event in ("<Enter>", "<FocusIn>"):
+            widget.bind(event, self.schedule, add="+")
+        for event in ("<Leave>", "<FocusOut>", "<ButtonPress>", "<Escape>", "<Destroy>", "<Unmap>"):
+            widget.bind(event, self.hide, add="+")
+        widget.tooltip = self
+
+    def schedule(self, _event=None):
+        self.hide()
+        self.timer = self.widget.after(450, self.show)
+
+    def show(self):
+        self.timer = None
+        widget = self.widget
+        if not widget.winfo_viewable():
+            return
+        popup = self.popup = tk.Toplevel(widget)
+        popup.withdraw()
+        popup.overrideredirect(True)
+        label = tk.Label(popup, text=self.text, justify=tk.LEFT, wraplength=280,
+                         background=THEME["rail"], foreground="white",
+                         padx=12, pady=8, borderwidth=1, relief="solid")
+        label.pack()
+        popup.update_idletasks()
+        width, height = popup.winfo_reqwidth(), popup.winfo_reqheight()
+        x = min(widget.winfo_rootx(), widget.winfo_screenwidth() - width - 8)
+        below = widget.winfo_rooty() + widget.winfo_height() + 6
+        y = below if below + height < widget.winfo_screenheight() else widget.winfo_rooty() - height - 6
+        popup.geometry(f"+{max(0, x)}+{max(0, y)}")
+        popup.deiconify()
+        popup.lift()
+
+    def hide(self, _event=None):
+        if self.timer is not None:
+            self.widget.after_cancel(self.timer)
+            self.timer = None
+        if self.popup is not None:
+            self.popup.destroy()
+            self.popup = None
 
 
 def app_paths():
@@ -68,7 +122,7 @@ class BacktestLauncher:
     def __init__(self, root):
         self.root = root
         self.root.title("Quantitative Trading Backtesting Engine")
-        self.root.geometry("1080x740")
+        self.root.geometry("1120x760")
         self.root.minsize(820, 620)
 
         # Set up paths
@@ -89,64 +143,67 @@ class BacktestLauncher:
         self.center_window()
 
     def setup_styles(self):
-        """Use native ttk controls with a consistent dark palette."""
         style = ttk.Style(self.root)
         style.theme_use("clam")
-        self.root.configure(background=THEME["bg"])
-        self.root.option_add("*TCombobox*Listbox.background", THEME["input"])
-        self.root.option_add("*TCombobox*Listbox.foreground", THEME["text"])
-        self.root.option_add("*TCombobox*Listbox.selectBackground", THEME["accent_dim"])
-        self.root.option_add("*TCombobox*Listbox.selectForeground", THEME["text"])
-        font = ("Segoe UI" if sys.platform == "win32" else "DejaVu Sans", 10)
-        self.code_font = ("Consolas" if sys.platform == "win32" else "DejaVu Sans Mono", 10)
         c = THEME
-        style.configure(".", background=c["bg"], foreground=c["text"], font=font,
-                        troughcolor=c["bg"], bordercolor=c["border"], darkcolor=c["border"],
-                        lightcolor=c["border"], selectbackground=c["accent_dim"], selectforeground=c["text"])
-        style.configure("Surface.TFrame", background=c["surface"])
-        style.configure("PanelInner.TFrame", background=c["panel"])
-        style.configure("Panel.TFrame", background=c["panel"], borderwidth=1, relief="solid")
-        style.configure("TSeparator", background=c["border"])
-        style.configure("Title.TLabel", font=(font[0], 20, "bold"))
-        style.configure("Info.TLabel", foreground=c["muted"], font=(font[0], 9))
-        style.configure("Kicker.TLabel", foreground=c["accent"], font=(font[0], 9, "bold"))
-        style.configure("Brand.TLabel", background=c["surface"], font=(font[0], 20, "bold"))
-        style.configure("BrandKicker.TLabel", background=c["surface"], foreground=c["accent"],
-                        font=(font[0], 8, "bold"))
-        style.configure("Badge.TLabel", background=c["accent_dim"], foreground=c["accent"],
-                        font=(font[0], 8, "bold"), padding=(8, 4))
-        style.configure("Surface.TLabel", background=c["surface"])
-        style.configure("SurfaceMuted.TLabel", background=c["surface"], foreground=c["muted"])
-        style.configure("Panel.TLabel", background=c["panel"])
-        style.configure("PanelMuted.TLabel", background=c["panel"], foreground=c["muted"], font=(font[0], 9))
-        style.configure("PanelTitle.TLabel", background=c["panel"], font=(font[0], 15, "bold"))
-        style.configure("PanelKicker.TLabel", background=c["panel"], foreground=c["accent"], font=(font[0], 8, "bold"))
-        style.configure("TLabelframe", background=c["panel"], relief="solid", borderwidth=1)
-        style.configure("TLabelframe.Label", background=c["panel"], foreground=c["text"], font=(font[0], 10, "bold"))
-        style.configure("TNotebook", borderwidth=0, tabmargins=(0, 0, 0, 0))
-        style.configure("TNotebook.Tab", background=c["surface"], padding=(17, 8), font=(font[0], 10, "bold"))
-        style.map("TNotebook.Tab", background=[("selected", c["accent_dim"]), ("active", c["panel"])],
-                  foreground=[("selected", c["accent"]), ("!selected", c["muted"])])
-        style.configure("TButton", padding=(10, 7), background=c["panel"], borderwidth=1,
-                        focusthickness=1, focuscolor=c["accent"])
-        style.map("TButton", background=[("disabled", c["surface"]), ("pressed", c["bg"]), ("active", c["border"])],
+        self.root.configure(background=c["bg"])
+        self.root.option_add("*TCombobox*Listbox.background", c["input"])
+        self.root.option_add("*TCombobox*Listbox.foreground", c["text"])
+        face = "Segoe UI" if sys.platform == "win32" else "DejaVu Sans"
+        self.code_font = ("Consolas" if sys.platform == "win32" else "DejaVu Sans Mono", 10)
+        style.configure(".", background=c["bg"], foreground=c["text"], font=(face, 10),
+                        bordercolor=c["border"], lightcolor=c["border"], darkcolor=c["border"],
+                        troughcolor=c["surface"], selectbackground=c["accent_dim"],
+                        selectforeground=c["text"])
+        for name, key in [("Rail", "rail"), ("Surface", "surface"), ("PanelInner", "panel"),
+                          ("Panel", "panel")]:
+            style.configure(f"{name}.TFrame", background=c[key])
+        style.configure("Panel.TFrame", borderwidth=1, relief="solid")
+        for name, bg, fg, size, weight in (
+            ("Title", "bg", "text", 24, "bold"), ("Info", "bg", "muted", 10, "normal"),
+            ("Kicker", "bg", "accent", 9, "bold"), ("RailBrand", "rail", "rail_text", 16, "bold"),
+            ("RailMuted", "rail", "rail_text", 9, "normal"), ("Surface", "surface", "text", 10, "normal"),
+            ("Panel", "panel", "text", 10, "normal"), ("PanelTitle", "panel", "text", 13, "bold"),
+            ("PanelMuted", "panel", "muted", 9, "normal"), ("PanelKicker", "panel", "accent", 8, "bold"),
+            ("Badge", "accent_dim", "accent", 9, "bold"),
+        ):
+            style.configure(f"{name}.TLabel", background=c[bg], foreground=c[fg],
+                            font=(face, size, weight))
+        style.configure("Badge.TLabel", padding=(9, 4))
+        style.configure("Workspace.TNotebook", background=c["bg"], borderwidth=0)
+        style.layout("Workspace.TNotebook.Tab", [])
+        style.configure("TButton", padding=(11, 7), background=c["panel"], borderwidth=1,
+                        focusthickness=2, focuscolor=c["accent"])
+        style.map("TButton", background=[("disabled", c["surface"]), ("active", c["accent_dim"])],
                   foreground=[("disabled", c["muted"])])
-        style.configure("Accent.TButton", background=c["accent"], foreground=c["bg"], font=(font[0], 10, "bold"))
-        style.map("Accent.TButton", background=[("disabled", c["accent_dim"]), ("pressed", c["accent_pressed"]),
-                                               ("active", c["accent_hover"])],
-                  foreground=[("disabled", c["muted"]), ("!disabled", c["bg"])])
+        style.configure("Accent.TButton", background=c["accent"], foreground="white",
+                        focuscolor="#FDBA74", font=(face, 10, "bold"))
+        style.map("Accent.TButton", background=[("disabled", c["accent_dim"]),
+                    ("pressed", c["accent_pressed"]), ("active", c["accent_hover"])],
+                  foreground=[("disabled", c["muted"]), ("!disabled", "white")])
+        for name, background in (("Rail", c["rail"]), ("RailSelected", c["rail_hover"])):
+            style.configure(f"{name}.TButton", anchor=tk.W, background=background,
+                            foreground=c["rail_text"], borderwidth=0, padding=(12, 11),
+                            focuscolor="#FDBA74")
+            style.map(f"{name}.TButton", background=[("active", c["rail_hover"])])
         for control in ("TEntry", "TCombobox"):
             style.configure(control, fieldbackground=c["input"], background=c["input"],
                             foreground=c["text"], insertcolor=c["text"], arrowcolor=c["muted"],
                             padding=(7, 4), borderwidth=1)
             style.map(control, fieldbackground=[("readonly", c["input"])],
                       bordercolor=[("focus", c["accent"])])
-        style.configure("TCheckbutton", background=c["panel"], indicatorbackground=c["input"],
-                        indicatormargin=(0, 2, 6, 2))
-        style.map("TCheckbutton", background=[("active", c["panel"])],
-                  indicatorbackground=[("selected", c["accent"]), ("!selected", c["input"])],
-                  indicatorforeground=[("selected", c["bg"])])
-        style.configure("TScrollbar", background=c["border"], arrowcolor=c["muted"])
+        style.configure("TCheckbutton", background=c["panel"], indicatorbackground=c["input"])
+        style.map("TCheckbutton", background=[("active", c["panel"])])
+
+    def button(self, parent, text, tip, **options):
+        widget = ttk.Button(parent, text=text, **options)
+        ButtonTip(widget, tip)
+        return widget
+
+    def checkbutton(self, parent, text, tip, **options):
+        widget = ttk.Checkbutton(parent, text=text, **options)
+        ButtonTip(widget, tip)
+        return widget
 
     def code_box(self, parent, *, readonly=False, wrap=tk.NONE):
         frame = ttk.Frame(parent, style="Panel.TFrame")
@@ -196,126 +253,114 @@ class BacktestLauncher:
             messagebox.showerror("Error", f"Failed to save config: {e}")
 
     def create_widgets(self):
-        """Build the shared header, tab navigation, and status strip."""
-        header = ttk.Frame(self.root, style="Surface.TFrame", padding=(25, 17))
-        header.pack(fill=tk.X)
-        mark = tk.Canvas(header, width=46, height=46, bg=THEME["surface"], highlightthickness=0)
-        mark.pack(side=tk.LEFT, padx=(0, 13))
-        mark.create_rectangle(3, 3, 43, 43, fill=THEME["accent_dim"], outline=THEME["border"])
-        mark.create_line(11, 32, 18, 24, 25, 28, 35, 15, fill=THEME["accent"], width=2)
-        mark.create_oval(33, 13, 37, 17, fill=THEME["accent"], outline="")
-        words = ttk.Frame(header, style="Surface.TFrame")
-        words.pack(side=tk.LEFT)
-        ttk.Label(words, text="QUANT RESEARCH", style="BrandKicker.TLabel").pack(anchor=tk.W)
-        ttk.Label(words, text="Backtesting Engine", style="Brand.TLabel").pack(anchor=tk.W)
-        ttk.Label(header, text="DESKTOP WORKSPACE", style="Badge.TLabel").pack(side=tk.RIGHT)
-        ttk.Separator(self.root).pack(fill=tk.X)
+        shell = ttk.Frame(self.root)
+        shell.pack(fill=tk.BOTH, expand=True)
+        rail = ttk.Frame(shell, style="Rail.TFrame", padding=(14, 23))
+        rail.pack(side=tk.LEFT, fill=tk.Y)
+        ttk.Label(rail, text="QUANT / LAB", style="RailBrand.TLabel").pack(anchor=tk.W)
+        ttk.Label(rail, text="Research workspace", style="RailMuted.TLabel").pack(anchor=tk.W, pady=(3, 23))
 
-        status = ttk.Frame(self.root, style="Surface.TFrame", padding=(25, 9))
-        status.pack(side=tk.BOTTOM, fill=tk.X)
+        area = ttk.Frame(shell, padding=(18, 0, 18, 0))
+        area.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        status = ttk.Frame(area, style="Surface.TFrame", padding=(10, 7))
+        status.pack(side=tk.BOTTOM, fill=tk.X, pady=(7, 9))
         self.status_var = tk.StringVar(value="Ready")
-        ttk.Label(status, text="ENGINE", style="Badge.TLabel").pack(side=tk.LEFT, padx=(0, 9))
+        self.run_summary = tk.StringVar(value="No run yet")
+        ttk.Label(status, text="ENGINE", style="Badge.TLabel").pack(side=tk.LEFT, padx=(0, 8))
         ttk.Label(status, textvariable=self.status_var, style="Surface.TLabel").pack(side=tk.LEFT)
-        ttk.Label(status, text="Local research workspace", style="SurfaceMuted.TLabel").pack(side=tk.RIGHT)
 
-        self.notebook = ttk.Notebook(self.root)
-        self.notebook.pack(fill=tk.BOTH, expand=True, padx=23, pady=(13, 12))
-        self.notebook.enable_traversal()
-        self.create_dashboard_tab()
+        self.notebook = ttk.Notebook(area, style="Workspace.TNotebook", takefocus=False)
+        self.notebook.pack(fill=tk.BOTH, expand=True)
         self.create_backtest_tab()
-        self.create_config_tab()
+        self.create_dashboard_tab()
         self.create_log_tab()
+        self.create_config_tab()
+        self.nav_buttons = []
+        for idx, (label, help_text) in enumerate((
+            ("New backtest", "Set up market data and a strategy, then run a simulation."),
+            ("Dashboard", "Open the interactive analytics dashboard in your browser."),
+            ("Run output", "Review results, progress and any errors from the engine."),
+            ("Settings", "Edit the saved defaults in the configuration file."),
+        )):
+            button = self.button(rail, label, help_text, style="Rail.TButton",
+                                 command=lambda i=idx: self.notebook.select(i))
+            button.pack(fill=tk.X, pady=2)
+            self.nav_buttons.append(button)
+        ttk.Label(rail, text="LOCAL ENGINE", style="RailMuted.TLabel").pack(side=tk.BOTTOM, anchor=tk.W)
+        self.notebook.bind("<<NotebookTabChanged>>", self.highlight_navigation)
+        self.highlight_navigation()
+
+    def highlight_navigation(self, _event=None):
+        selected = self.notebook.index("current")
+        for idx, button in enumerate(self.nav_buttons):
+            button.configure(style="RailSelected.TButton" if idx == selected else "Rail.TButton")
 
     def page_heading(self, parent, label, title, detail):
         group = ttk.Frame(parent)
-        group.pack(fill=tk.X, pady=(0, 15))
+        group.pack(fill=tk.X, pady=(0, 12))
         ttk.Label(group, text=label, style="Kicker.TLabel").pack(anchor=tk.W)
         ttk.Label(group, text=title, style="Title.TLabel").pack(anchor=tk.W, pady=(1, 3))
-        ttk.Label(group, text=detail, style="Info.TLabel").pack(anchor=tk.W)
+        hint = ttk.Label(group, text=detail, style="Info.TLabel", wraplength=530)
+        hint.pack(fill=tk.X, anchor=tk.W)
+        group.bind("<Configure>", lambda event: hint.configure(wraplength=max(180, event.width)))
         return group
 
+    def page(self, name):
+        frame = ttk.Frame(self.notebook, padding=(1, 19, 1, 1))
+        self.notebook.add(frame, text=name)
+        return frame
+
+    def card(self, parent, number, title):
+        panel = ttk.Frame(parent, style="Panel.TFrame", padding=(13, 11))
+        ttk.Label(panel, text=number, style="PanelKicker.TLabel").pack(anchor=tk.W)
+        ttk.Label(panel, text=title, style="PanelTitle.TLabel").pack(anchor=tk.W, pady=(1, 6))
+        body = ttk.Frame(panel, style="PanelInner.TFrame")
+        body.pack(fill=tk.BOTH, expand=True)
+        return panel, body
+
     def create_dashboard_tab(self):
-        frame = ttk.Frame(self.notebook, padding=(4, 17, 4, 3))
-        self.notebook.add(frame, text="Overview", underline=0)
-        self.page_heading(frame, "01 / WORKSPACE", "Strategy dashboard",
-                          "Explore equity curves, benchmark performance, and trade results in your browser.")
-
-        grid = ttk.Frame(frame)
-        grid.pack(fill=tk.BOTH, expand=True)
-        grid.columnconfigure(0, minsize=310, weight=2, uniform="overview")
-        grid.columnconfigure(1, minsize=330, weight=3, uniform="overview")
-        grid.rowconfigure(0, weight=1)
-
-        settings = ttk.Frame(grid, style="Panel.TFrame", padding=20)
-        settings.grid(row=0, column=0, sticky=tk.NSEW, padx=(0, 10))
-        ttk.Label(settings, text="BROWSER DASHBOARD", style="PanelKicker.TLabel").pack(anchor=tk.W)
-        ttk.Label(settings, text="Launch settings", style="PanelTitle.TLabel").pack(anchor=tk.W, pady=(4, 5))
-        ttk.Label(settings, text="The dashboard runs locally on this computer.",
-                  style="PanelMuted.TLabel", wraplength=240).pack(anchor=tk.W, pady=(0, 14))
-        ttk.Label(settings, text="Local port", style="Panel.TLabel").pack(anchor=tk.W)
+        frame = self.page("Dashboard")
+        self.page_heading(frame, "ANALYTICS", "Explore results",
+                          "Run a strategy in your browser and inspect charts, trades and exports.")
+        panel, settings = self.card(frame, "BROWSER WORKSPACE", "Interactive dashboard")
+        panel.pack(fill=tk.X)
+        ttk.Label(settings, text="Runs locally. Nothing is published online.",
+                  style="PanelMuted.TLabel").pack(anchor=tk.W, pady=(0, 10))
         port = ttk.Frame(settings, style="PanelInner.TFrame")
-        port.pack(fill=tk.X, pady=(5, 10))
+        port.pack(fill=tk.X, pady=(0, 9))
         self.dashboard_port = tk.StringVar(value="8501")
-        ttk.Entry(port, textvariable=self.dashboard_port, width=9).pack(side=tk.LEFT, padx=(0, 9))
-        ttk.Label(port, text="Default: 8501", style="PanelMuted.TLabel").pack(side=tk.LEFT)
+        ttk.Label(port, text="Local port", style="Panel.TLabel").pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Entry(port, textvariable=self.dashboard_port, width=9).pack(side=tk.LEFT)
         self.open_browser = tk.BooleanVar(value=True)
-        ttk.Checkbutton(settings, text="Open my browser automatically", variable=self.open_browser).pack(anchor=tk.W)
+        self.checkbutton(settings, "Open browser automatically",
+                         "Show the dashboard in your browser when it starts.",
+                         variable=self.open_browser).pack(anchor=tk.W)
         actions = ttk.Frame(settings, style="PanelInner.TFrame")
-        actions.pack(fill=tk.X, pady=(20, 0))
-        self.dashboard_btn = ttk.Button(actions, text="Launch dashboard", style="Accent.TButton",
-                                         command=self.launch_dashboard)
+        actions.pack(fill=tk.X, pady=(12, 0))
+        self.dashboard_btn = self.button(actions, "Launch dashboard",
+            "Start the local analytics dashboard using the port above.", style="Accent.TButton",
+            command=self.launch_dashboard)
         self.dashboard_btn.pack(side=tk.LEFT)
-        self.stop_dashboard_btn = ttk.Button(actions, text="Stop", command=self.stop_process, state=tk.DISABLED)
-        self.stop_dashboard_btn.pack(side=tk.LEFT, padx=(8, 0))
-
-        preview = ttk.Frame(grid, style="Panel.TFrame", padding=20)
-        preview.grid(row=0, column=1, sticky=tk.NSEW, padx=(4, 0))
-        ttk.Label(preview, text="ANALYSIS PREVIEW", style="PanelKicker.TLabel").pack(anchor=tk.W)
-        ttk.Label(preview, text="Equity curve", style="PanelTitle.TLabel").pack(anchor=tk.W, pady=(4, 4))
-        ttk.Label(preview, text="Illustration only. No market data is shown.",
-                  style="PanelMuted.TLabel").pack(anchor=tk.W)
-        chart = tk.Canvas(preview, bg=THEME["panel"], height=110, highlightthickness=0, takefocus=False)
-        chart.pack(fill=tk.BOTH, expand=True, pady=(8, 2))
-        chart.bind("<Configure>", self.draw_preview)
-        ttk.Label(preview, text="Benchmark comparison  /  Drawdown  /  Trade analysis",
-                  style="PanelMuted.TLabel", wraplength=300).pack(anchor=tk.W)
-
-    def draw_preview(self, event):
-        chart = event.widget
-        width, height = event.width, event.height
-        chart.delete("all")
-        if min(width, height) < 30:
-            return
-        left, top, right, bottom = 4, 10, width - 5, height - 12
-        def point(i, v, n):
-            return left + i * (right - left) / (n - 1), bottom - v * (bottom - top)
-        for y in (.0, .25, .5, .75, 1.0):
-            _, height_at = point(0, y, 2)
-            chart.create_line(left, height_at, right, height_at, fill=THEME["border"])
-        reference = [.22, .25, .24, .32, .35, .31, .40, .38, .43, .41, .46, .53]
-        equity = [.14, .25, .23, .42, .37, .52, .47, .64, .60, .79, .73, .92]
-        def coords(values):
-            return [v for i, sample in enumerate(values) for v in point(i, sample, len(values))]
-        points = coords(equity)
-        chart.create_polygon(left, bottom, *points, right, bottom, fill=THEME["accent_dim"], outline="")
-        chart.create_line(*coords(reference), fill=THEME["muted"], dash=(4, 5), width=1)
-        chart.create_line(*points, fill=THEME["accent"], width=2)
+        self.stop_dashboard_btn = self.button(actions, "Stop dashboard",
+            "Shut down the local browser dashboard.", command=self.stop_process, state=tk.DISABLED)
+        self.stop_dashboard_btn.pack(side=tk.LEFT, padx=(7, 0))
 
     def create_backtest_tab(self):
-        frame = ttk.Frame(self.notebook, padding=(4, 17, 4, 3))
-        self.notebook.add(frame, text="Backtest", underline=0)
-        self.page_heading(frame, "02 / SIMULATION", "Run a backtest",
-                          "Choose the market data, strategy, and trading assumptions for this run.")
-
+        frame = self.page("New backtest")
+        self.page_heading(frame, "STRATEGY SIMULATOR", "New backtest",
+                          "Pick your market data and strategy. The defaults are ready to run.")
         controls = ttk.Frame(frame, padding=(0, 8, 0, 0))
         controls.pack(side=tk.BOTTOM, fill=tk.X)
-        self.run_btn = ttk.Button(controls, text="Run backtest", style="Accent.TButton", command=self.run_backtest)
+        self.run_btn = self.button(controls, "Run backtest",
+            "Run the selected strategy against historical market data.", style="Accent.TButton",
+            command=self.run_backtest)
         self.run_btn.pack(side=tk.LEFT)
-        self.stop_btn = ttk.Button(controls, text="Stop", command=self.stop_process, state=tk.DISABLED)
-        self.stop_btn.pack(side=tk.LEFT, padx=8)
-        ttk.Button(controls, text="View output", command=lambda: self.notebook.select(self.log_page)).pack(side=tk.RIGHT)
+        self.stop_btn = self.button(controls, "Stop run", "Cancel the backtest currently running.",
+                                    command=self.stop_process, state=tk.DISABLED)
+        self.stop_btn.pack(side=tk.LEFT, padx=7)
+        self.button(controls, "View output", "Open the latest backtest results and engine messages.",
+                    command=lambda: self.notebook.select(self.log_page)).pack(side=tk.RIGHT)
 
-        # Keep actions visible while the parameters scroll.
         canvas = tk.Canvas(frame, bg=THEME["bg"], highlightthickness=0)
         scrollbar = ttk.Scrollbar(frame, orient="vertical", command=canvas.yview)
         content = ttk.Frame(canvas)
@@ -325,14 +370,13 @@ class BacktestLauncher:
         canvas.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
         canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 6))
-        content.columnconfigure((0, 1), weight=1, uniform="setup")
         self.backtest_canvas = canvas
-        self.root.bind("<MouseWheel>", self.scroll_backtest, add="+")
-        self.root.bind("<Button-4>", self.scroll_backtest, add="+")
-        self.root.bind("<Button-5>", self.scroll_backtest, add="+")
+        for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.root.bind(event, self.scroll_backtest, add="+")
+        content.columnconfigure((0, 1), weight=1, uniform="setup")
 
-        data = ttk.LabelFrame(content, text="01  Market data", padding=(12, 8))
-        data.grid(row=0, column=0, sticky=tk.NSEW, padx=(0, 6), pady=(0, 9))
+        data_card, data = self.card(content, "01 / INPUT", "Market data")
+        data_card.grid(row=0, column=0, sticky=tk.NSEW, padx=(0, 5))
         data.columnconfigure(1, weight=1)
         defaults = self.config.get("data", {})
         self.symbols_var = tk.StringVar(value=",".join(defaults.get("stock_symbols", ["SPY"])[:5]))
@@ -340,24 +384,39 @@ class BacktestLauncher:
         self.end_date_var = tk.StringVar(value=datetime.now().strftime("%Y-%m-%d"))
         self.interval_var = tk.StringVar(value="1d")
         self.field(data, "Symbols", self.symbols_var, 0)
-        self.field(data, "Start (YYYY-MM-DD)", self.start_date_var, 1)
-        self.field(data, "End (YYYY-MM-DD)", self.end_date_var, 2)
+        self.field(data, "From", self.start_date_var, 1)
+        self.field(data, "To", self.end_date_var, 2)
         self.field(data, "Interval", self.interval_var, 3, options=("1d", "1h", "15m", "5m"))
+        ttk.Label(data, text="Use commas between symbols. Dates: YYYY-MM-DD.",
+                  style="PanelMuted.TLabel", wraplength=175).grid(row=4, columnspan=2, sticky=tk.W, pady=(4, 0))
 
-        strategy = ttk.LabelFrame(content, text="02  Strategy", padding=(12, 8))
-        strategy.grid(row=0, column=1, sticky=tk.NSEW, padx=(6, 0), pady=(0, 9))
-        strategy.columnconfigure(1, weight=1)
+        strategy_card, strategy = self.card(content, "02 / RULES", "Trading strategy")
+        strategy_card.grid(row=0, column=1, sticky=tk.NSEW, padx=(5, 0))
         self.strategy_var = tk.StringVar(value="moving_average")
-        selector = self.field(strategy, "Strategy", self.strategy_var, 0,
-                              options=("moving_average", "rsi", "breakout", "bollinger"))
-        selector.bind("<<ComboboxSelected>>", self.on_strategy_change)
+        self.strategy_display = tk.StringVar(value=STRATEGIES["moving_average"][0])
+        self.strategy_help = tk.StringVar()
+        selector = ttk.Combobox(strategy, textvariable=self.strategy_display,
+                                values=[label for label, _ in STRATEGIES.values()], state="readonly", width=18)
+        selector.pack(fill=tk.X)
+        selector.bind("<<ComboboxSelected>>", self.select_strategy)
+        ttk.Label(strategy, textvariable=self.strategy_help, style="PanelMuted.TLabel",
+                  wraplength=180).pack(anchor=tk.W, pady=(4, 2))
         self.strat_params_frame = ttk.Frame(strategy, style="PanelInner.TFrame")
-        self.strat_params_frame.grid(row=1, column=0, columnspan=2, sticky=tk.EW, pady=(3, 0))
-        self.create_strategy_params("moving_average")
+        self.strat_params_frame.pack(fill=tk.BOTH, expand=True)
+        self.strat_params_frame.columnconfigure(1, weight=1)
+        self.on_strategy_change()
 
-        assumptions = ttk.LabelFrame(content, text="03  Trading assumptions", padding=(12, 8))
-        assumptions.grid(row=1, column=0, columnspan=2, sticky=tk.EW)
-        assumptions.columnconfigure((1, 3), weight=1, uniform="assumptions")
+        options_card, options = self.card(content, "03 / OPTIONAL", "Fine-tune the run")
+        options_card.grid(row=1, column=0, columnspan=2, sticky=tk.EW, pady=(10, 0))
+        ttk.Label(options, text="Edit capital, costs, benchmark or export destination.",
+                  style="PanelMuted.TLabel", wraplength=315).pack(anchor=tk.W)
+        self.advanced_button = self.button(options, "Show run options",
+            "Show or hide trading assumptions and the optional export file.",
+            command=self.toggle_advanced)
+        self.advanced_button.pack(anchor=tk.W, pady=(6, 0))
+        self.advanced_open = False
+        assumptions = self.advanced_area = ttk.Frame(options, style="PanelInner.TFrame")
+        assumptions.columnconfigure(1, weight=1)
         cfg = self.config.get("backtest", {})
         self.capital_var = tk.StringVar(value=str(cfg.get("initial_capital", 100000)))
         self.commission_var = tk.StringVar(value=str(cfg.get("commission_per_trade", 0.001) * 100))
@@ -366,19 +425,36 @@ class BacktestLauncher:
         self.benchmark_var = tk.StringVar(value=cfg.get("benchmark_symbol", "SPY"))
         self.compare_benchmark_var = tk.BooleanVar(value=True)
         self.output_var = tk.StringVar()
-        self.field(assumptions, "Initial capital", self.capital_var, 0)
-        self.field(assumptions, "Commission (%)", self.commission_var, 0, col=2)
-        self.field(assumptions, "Slippage (bps)", self.slippage_var, 1)
-        self.field(assumptions, "Position size (0–1)", self.position_size_var, 1, col=2)
-        self.field(assumptions, "Benchmark", self.benchmark_var, 2)
-        ttk.Checkbutton(assumptions, text="Compare with benchmark", variable=self.compare_benchmark_var).grid(
-            row=2, column=2, columnspan=2, sticky=tk.W, padx=(9, 0))
-        ttk.Label(assumptions, text="Export file (optional)", style="Panel.TLabel").grid(
-            row=3, column=0, sticky=tk.W, pady=3)
+        for row, (title, variable) in enumerate((
+            ("Starting capital", self.capital_var), ("Commission (%)", self.commission_var),
+            ("Slippage (bps)", self.slippage_var), ("Position size (0–1)", self.position_size_var),
+            ("Benchmark symbol", self.benchmark_var),
+        )):
+            self.field(assumptions, title, variable, row)
+        self.checkbutton(assumptions, "Compare with benchmark",
+                         "Compare the strategy with a buy-and-hold investment in the benchmark.",
+                         variable=self.compare_benchmark_var).grid(row=5, columnspan=2, sticky=tk.W, pady=3)
+        ttk.Label(assumptions, text="Export file", style="Panel.TLabel").grid(row=6, column=0, sticky=tk.W)
         output = ttk.Frame(assumptions, style="PanelInner.TFrame")
-        output.grid(row=3, column=1, columnspan=3, sticky=tk.EW, padx=(9, 0), pady=3)
+        output.grid(row=6, column=1, sticky=tk.EW, padx=(9, 0))
         ttk.Entry(output, textvariable=self.output_var).pack(side=tk.LEFT, fill=tk.X, expand=True)
-        ttk.Button(output, text="Browse…", command=self.browse_output).pack(side=tk.LEFT, padx=(7, 0))
+        self.button(output, "Browse…", "Choose where to save a CSV or JSON report for this run.",
+                    command=self.browse_output).pack(side=tk.LEFT, padx=(7, 0))
+
+    def toggle_advanced(self):
+        self.advanced_open = not self.advanced_open
+        if self.advanced_open:
+            self.advanced_area.pack(fill=tk.X, pady=(8, 0))
+        else:
+            self.advanced_area.pack_forget()
+        self.advanced_button.configure(text="Hide run options" if self.advanced_open else "Show run options")
+
+    def select_strategy(self, _event=None):
+        for key, (label, _) in STRATEGIES.items():
+            if label == self.strategy_display.get():
+                self.strategy_var.set(key)
+                self.on_strategy_change()
+                break
 
     def field(self, parent, title, variable, row, col=0, options=None):
         ttk.Label(parent, text=title, style="Panel.TLabel").grid(
@@ -413,8 +489,8 @@ class BacktestLauncher:
 
         params_config = {
             "moving_average": [
-                ("Short Window", "short_window", "20", "5-200"),
-                ("Long Window", "long_window", "50", "10-500"),
+                ("Short window", "short_window", "20", "5-200"),
+                ("Long window", "long_window", "50", "10-500"),
                 ("MA Type", "ma_type", "SMA", ["SMA", "EMA"]),
             ],
             "rsi": [
@@ -425,34 +501,35 @@ class BacktestLauncher:
                 ("Exit Overbought", "exit_overbought", "60", "40-70"),
             ],
             "breakout": [
-                ("Lookback Period", "lookback_period", "20", "5-100"),
-                ("Breakout Threshold %", "breakout_threshold", "0.02", "0.005-0.1"),
-                ("Stop Loss %", "stop_loss_pct", "0.05", "0.01-0.2"),
-                ("Take Profit %", "take_profit_pct", "0.10", "0.02-0.5"),
+                ("Lookback", "lookback_period", "20", "5-100"),
+                ("Threshold (fraction)", "breakout_threshold", "0.02", "0.005-0.1"),
+                ("Stop loss (fraction)", "stop_loss_pct", "0.05", "0.01-0.2"),
+                ("Take profit (fraction)", "take_profit_pct", "0.10", "0.02-0.5"),
             ],
             "bollinger": [
                 ("BB Period", "period", "20", "5-100"),
-                ("Std Dev Multiplier", "std_dev", "2.0", "1.0-3.0"),
+                ("Std. dev. factor", "std_dev", "2.0", "1.0-3.0"),
             ],
         }
 
         params = params_config.get(strategy_name, [])
-        for i, (label, key, default, extra) in enumerate(params):
-            ttk.Label(self.strat_params_frame, style="Panel.TLabel", text=label).grid(row=i, column=0, sticky=tk.W, pady=3, padx=5)
+        for row, (label, key, default, choices_or_range) in enumerate(params):
             var = tk.StringVar(value=default)
             self.strat_param_vars[key] = var
-
-            if isinstance(extra, list):  # Combobox
-                ttk.Combobox(self.strat_params_frame, textvariable=var, values=extra, width=9, state="readonly").grid(row=i, column=1, sticky=tk.W, padx=5, pady=3)
-            else:  # Entry with hint
-                entry_frame = ttk.Frame(self.strat_params_frame, style="PanelInner.TFrame")
-                entry_frame.grid(row=i, column=1, sticky=tk.W, padx=5, pady=3)
-                ttk.Entry(entry_frame, textvariable=var, width=9).pack(side=tk.LEFT)
-                ttk.Label(entry_frame, text=f"({extra})", style='PanelMuted.TLabel').pack(side=tk.LEFT, padx=3)
+            if isinstance(choices_or_range, list):
+                widget = self.field(self.strat_params_frame, label, var, row, options=choices_or_range)
+                ButtonTip(widget, "SMA weights each bar equally. EMA weights recent bars more.")
+            else:
+                widget = self.field(self.strat_params_frame, label, var, row)
+                ButtonTip(widget, f"Typical value for {label.lower()}: {choices_or_range}.")
 
     def on_strategy_change(self, event=None):
         """Handle strategy selection change."""
-        self.create_strategy_params(self.strategy_var.get())
+        name = self.strategy_var.get()
+        label, description = STRATEGIES[name]
+        self.strategy_display.set(label)
+        self.strategy_help.set(description)
+        self.create_strategy_params(name)
 
     def browse_output(self):
         """Browse for output file."""
@@ -465,17 +542,17 @@ class BacktestLauncher:
             self.output_var.set(filename)
 
     def create_config_tab(self):
-        frame = ttk.Frame(self.notebook, padding=(4, 17, 4, 3))
-        self.notebook.add(frame, text="Configuration", underline=0)
-        self.page_heading(frame, "03 / SETTINGS", "Configuration",
-                          "Edit config.yaml, validate your changes, then save them for future runs.")
-
+        frame = self.page("Settings")
+        self.page_heading(frame, "SAVED DEFAULTS", "Settings",
+                          "Edit config.yaml. Saved defaults apply when you reopen the app.")
         controls = ttk.Frame(frame, padding=(0, 8, 0, 0))
         controls.pack(side=tk.BOTTOM, fill=tk.X)
-        ttk.Button(controls, text="Save configuration", command=self.save_config_from_editor,
-                   style="Accent.TButton").pack(side=tk.LEFT)
-        ttk.Button(controls, text="Validate YAML", command=self.validate_yaml).pack(side=tk.LEFT, padx=8)
-        ttk.Button(controls, text="Reload from disk", command=self.reload_config).pack(side=tk.LEFT)
+        self.button(controls, "Save settings", "Validate and save these defaults to config.yaml.",
+                    command=self.save_config_from_editor, style="Accent.TButton").pack(side=tk.LEFT)
+        self.button(controls, "Validate YAML", "Check the YAML without changing the saved file.",
+                    command=self.validate_yaml).pack(side=tk.LEFT, padx=7)
+        self.button(controls, "Reload", "Replace the editor contents with the last saved configuration.",
+                    command=self.reload_config).pack(side=tk.LEFT)
         self.config_text = self.code_box(frame)
         self.config_text.insert(tk.END, self.config_path.read_text(encoding="utf-8"))
 
@@ -513,15 +590,21 @@ class BacktestLauncher:
             messagebox.showerror("Invalid YAML", f"Error: {e}")
 
     def create_log_tab(self):
-        frame = ttk.Frame(self.notebook, padding=(4, 17, 4, 3))
+        frame = self.page("Run output")
         self.log_page = frame
-        self.notebook.add(frame, text="Output log", underline=1)
-        self.page_heading(frame, "04 / OUTPUT", "Output log",
-                          "See dashboard and backtest messages, then save them to a text file if needed.")
+        self.page_heading(frame, "RUN HISTORY", "Run output",
+                          "See what the engine is doing and review your results.")
+        ttk.Label(frame, textvariable=self.run_summary, style="Badge.TLabel").pack(anchor=tk.W, pady=(0, 7))
         actions = ttk.Frame(frame, padding=(0, 8, 0, 0))
         actions.pack(side=tk.BOTTOM, fill=tk.X)
-        ttk.Button(actions, text="Save log", command=self.save_log).pack(side=tk.LEFT)
-        ttk.Button(actions, text="Clear log", command=self.clear_log).pack(side=tk.LEFT, padx=8)
+        self.button(actions, "Save log", "Export all engine messages as a plain-text file.",
+                    command=self.save_log).pack(side=tk.LEFT)
+        self.button(actions, "Clear log", "Clear this view without deleting any exported files.",
+                    command=self.clear_log).pack(side=tk.LEFT, padx=7)
+        self.stop_output_btn = self.button(actions, "Stop process",
+            "Cancel the currently running backtest or stop the local dashboard.",
+            command=self.stop_process, state=tk.DISABLED)
+        self.stop_output_btn.pack(side=tk.RIGHT)
         self.log_text = self.code_box(frame, readonly=True, wrap=tk.WORD)
         for tag, tone in {"INFO": "text", "SUCCESS": "success", "ERROR": "error",
                           "WARNING": "warning", "COMMAND": "accent"}.items():
@@ -595,6 +678,7 @@ class BacktestLauncher:
                 )
                 self.current_process = proc
                 self.root.after(0, self.stop_dashboard_btn.config, {"state": tk.NORMAL})
+                self.root.after(0, self.stop_output_btn.config, {"state": tk.NORMAL})
 
                 # Read output
                 for line in iter(proc.stdout.readline, ''):
@@ -676,7 +760,9 @@ class BacktestLauncher:
 
         self.run_btn.config(state=tk.DISABLED)
         self.dashboard_btn.config(state=tk.DISABLED)
-        self.status_var.set("Running backtest...")
+        self.status_var.set("Running backtest…")
+        self.run_summary.set("Backtest running")
+        self.notebook.select(self.log_page)
 
         self.log(f"Running: {' '.join(cmd)}", "COMMAND")
 
@@ -693,6 +779,7 @@ class BacktestLauncher:
                 )
                 self.current_process = proc
                 self.root.after(0, self.stop_btn.config, {"state": tk.NORMAL})
+                self.root.after(0, self.stop_output_btn.config, {"state": tk.NORMAL})
 
                 for line in iter(proc.stdout.readline, ''):
                     if line:
@@ -706,15 +793,22 @@ class BacktestLauncher:
                         self.root.after(0, lambda l=line, lv=level: self.log(l.strip(), lv))
 
                 proc.stdout.close()
-                proc.wait()
-                self.root.after(0, self.on_process_complete)
+                result = proc.wait()
+                self.root.after(0, self.finish_backtest, result)
 
             except Exception as e:
                 self.root.after(0, lambda error=e: self.log(f"Error: {error}", "ERROR"))
-                self.root.after(0, self.on_process_complete)
+                self.root.after(0, self.finish_backtest, 1)
 
         self.process_thread = threading.Thread(target=run_backtest_thread, daemon=True)
         self.process_thread.start()
+
+    def finish_backtest(self, code):
+        stopped = self.status_var.get() == "Stopping process..."
+        text = "Backtest stopped" if stopped else "Backtest complete" if code == 0 else "Backtest failed"
+        self.run_summary.set(text)
+        self.log(text, "WARNING" if stopped else "SUCCESS" if code == 0 else "ERROR")
+        self.on_process_complete()
 
     def stop_process(self):
         """Stop current running process."""
@@ -722,6 +816,7 @@ class BacktestLauncher:
             self.current_process.terminate()
             self.stop_btn.config(state=tk.DISABLED)
             self.stop_dashboard_btn.config(state=tk.DISABLED)
+            self.stop_output_btn.config(state=tk.DISABLED)
             self.status_var.set("Stopping process...")
             self.log("Stop requested", "WARNING")
 
@@ -731,6 +826,7 @@ class BacktestLauncher:
         self.stop_btn.config(state=tk.DISABLED)
         self.dashboard_btn.config(state=tk.NORMAL)
         self.stop_dashboard_btn.config(state=tk.DISABLED)
+        self.stop_output_btn.config(state=tk.DISABLED)
         self.status_var.set("Ready")
         self.current_process = None
 

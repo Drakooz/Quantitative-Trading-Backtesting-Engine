@@ -10,6 +10,8 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import yaml
+import yfinance as yf
+from concurrent.futures import ThreadPoolExecutor
 import logging
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Any
@@ -33,39 +35,109 @@ logger = logging.getLogger(__name__)
 # Page configuration
 st.set_page_config(
     page_title="Quantitative Trading Backtesting Engine",
-    page_icon="chart",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed"
 )
 
-# Custom CSS
+# Keep native Streamlit controls and their theme colors.
 st.markdown("""
 <style>
-    .main-header {
-        font-size: 2.5rem;
-        font-weight: bold;
-        color: #1f77b4;
-        text-align: center;
-        margin-bottom: 1rem;
-    }
-    .metric-card {
-        background-color: #f0f2f6;
-        padding: 1rem;
-        border-radius: 0.5rem;
-        margin: 0.5rem 0;
-    }
-    .positive { color: #00cc00; font-weight: bold; }
-    .negative { color: #ff0000; font-weight: bold; }
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 2px;
-    }
-    .stTabs [data-baseweb="tab"] {
-        height: 50px;
-        padding-left: 20px;
-        padding-right: 20px;
-    }
+    .block-container { max-width: 1280px; padding-top: 2.8rem; padding-bottom: 3rem; }
+    [data-testid="stMetric"] { border: 1px solid currentColor; border-radius: .7rem;
+                               padding: .75rem 1rem; }
+    h1, h2, h3 { letter-spacing: -.025em; }
+    @media (max-width: 640px) { .block-container { padding-top: 2rem; } }
 </style>
 """, unsafe_allow_html=True)
+
+STRATEGY_NAMES = {
+    "moving_average": "Moving average crossover",
+    "rsi": "RSI mean reversion",
+    "breakout": "Price breakout",
+    "bollinger": "Bollinger Bands",
+}
+
+
+WATCHLIST = {
+    "US stocks": ("AAPL", "MSFT", "NVDA", "AMZN", "TSLA"),
+    "Crypto / USD": ("BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD"),
+}
+QUOTE_REFRESH_SECONDS = 60
+
+
+def latest_watch_price(symbol: str) -> Optional[tuple[float, pd.Timestamp]]:
+    """Return the raw close and UTC start time of the latest usable one-minute bar."""
+    try:
+        history = yf.Ticker(symbol).history(
+            period="5d", interval="1m", auto_adjust=False, actions=False,
+            prepost=False, timeout=4,
+        )
+        if history.empty or "Close" not in history or not isinstance(history.index, pd.DatetimeIndex):
+            return None
+        # Do not guess which timezone a vendor's timestamps are in.
+        if history.index.tz is None:
+            return None
+        close = pd.to_numeric(history["Close"], errors="coerce")
+        close = close[close.index.notna() & np.isfinite(close) & (close > 0)].sort_index()
+        if not close.empty:
+            return float(close.iloc[-1]), close.index[-1].tz_convert("UTC")
+    except Exception as exc:
+        logger.info("Watchlist price unavailable for %s (%s)", symbol, type(exc).__name__)
+    return None
+
+
+@st.cache_data(ttl=QUOTE_REFRESH_SECONDS, show_spinner=False)
+def fetch_watch_prices() -> dict:
+    symbols = tuple(symbol for group in WATCHLIST.values() for symbol in group)
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        return dict(zip(symbols, pool.map(latest_watch_price, symbols)))
+
+
+def render_watch_prices() -> None:
+    auto = hasattr(st, "fragment")
+    if st.button("Refresh prices", help="Request the latest available stock and crypto prices from Yahoo Finance."):
+        fetch_watch_prices.clear()
+    previous = st.session_state.get("last_watch_prices", {})
+    fetched = fetch_watch_prices()
+    now = pd.Timestamp.now(tz="UTC")
+    current = {}
+    tables = []
+    incomplete = False
+    for group, symbols in WATCHLIST.items():
+        rows = []
+        for symbol in symbols:
+            quote, prior = fetched.get(symbol), previous.get(symbol)
+            if not quote or (prior and quote[1] < prior[1]):
+                quote = prior
+                status = "Last available" if quote else ""
+                incomplete = True
+            else:
+                status = "Older price" if now - quote[1] >= pd.Timedelta(minutes=20) else "Recent bar"
+            if quote:
+                current[symbol] = quote
+            rows.append({
+                "Symbol": symbol,
+                "Price (USD)": f"${quote[0]:,.2f}" if quote else "Unavailable",
+                "Bar start (UTC)": quote[1].strftime("%d %b %H:%M") if quote else "",
+                "Status": status,
+            })
+        tables.append((group, rows))
+    st.session_state["last_watch_prices"] = current
+    if incomplete:
+        st.info("Some prices could not be refreshed. Last available prices are shown where possible.")
+    for column, (group, rows) in zip(st.columns(2), tables):
+        with column:
+            st.markdown(f"**{group}**")
+            st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    refresh = " Refreshes about once a minute while open." if auto else ""
+    st.caption(
+        "Yahoo Finance: latest available one-minute bar close, not a streaming quote. "
+        "US stocks show regular-session prices, including the last session when markets are closed."
+        + refresh
+    )
+
+
+watch_prices_panel = st.fragment(run_every=QUOTE_REFRESH_SECONDS)(render_watch_prices) if hasattr(st, "fragment") else render_watch_prices
 
 
 @st.cache_data(ttl=3600)
@@ -529,89 +601,86 @@ def display_metrics(result: BacktestResult, comparison: Optional[Dict] = None):
 
 def main():
     """Main dashboard application."""
-    # Header
-    st.markdown('<div class="main-header">Quantitative Trading Backtesting Engine</div>', unsafe_allow_html=True)
-
-    # Load config
+    st.caption("QUANT / LAB    •    LOCAL ANALYTICS")
+    st.title("Strategy lab")
+    st.write("Run a backtest and explore how your rules performed on historical data.")
+    if st.toggle(
+        "Market watchlist", help="Show recent USD prices for popular stocks and cryptocurrencies."
+    ):
+        watch_prices_panel()
     config = load_config()
+    st.header("Set up a backtest", divider="blue")
 
-    # Sidebar
-    with st.sidebar:
-        st.header("Configuration")
+    market, rules = st.columns([1, 1])
+    with market:
+        with st.container(border=True):
+            st.subheader("01  Market data")
+            asset_class = st.selectbox("Asset class", ["Stocks", "Crypto", "Custom"],
+                                       help="Choose a preset or enter your own market symbols.")
+            default_symbols = {
+                "Stocks": config["data"]["stock_symbols"][:5],
+                "Crypto": config["data"]["crypto_symbols"][:5],
+                "Custom": ["SPY"],
+            }[asset_class]
+            symbols_input = st.text_input("Symbols", ",".join(default_symbols),
+                                          key=f'symbols_{asset_class}',
+                                          help="Use commas between tickers, for example SPY,QQQ.")
+            symbols = list(dict.fromkeys(s.strip().upper() for s in symbols_input.split(",") if s.strip()))
+            col_start, col_end = st.columns(2)
+            with col_start:
+                start_date = st.date_input("From", pd.to_datetime(config["data"]["default_start_date"]),
+                                           max_value=datetime.now())
+            with col_end:
+                end_date = st.date_input("To", pd.to_datetime(config["data"]["default_end_date"]),
+                                         max_value=datetime.now())
+            interval = st.selectbox("Bar interval", ["1d", "1h", "15m", "5m"],
+                                    help="Use daily bars for long periods. Intraday history can be limited.")
 
-        # Data settings
-        st.subheader("Data Settings")
-        asset_class = st.selectbox("Asset Class", ["Stocks", "Crypto", "Custom"])
+    with rules:
+        with st.container(border=True):
+            st.subheader("02  Trading rules")
+            strategy_name = st.selectbox("Strategy", list(STRATEGY_NAMES), format_func=STRATEGY_NAMES.get,
+                                         help="Choose the rules that generate entry and exit signals.")
+            # Strategy-specific parameters
+            strategy_params = {}
+            if strategy_name == "moving_average":
+                strategy_params['short_window'] = st.number_input("Short Window", 5, 200, 20)
+                strategy_params['long_window'] = st.number_input("Long Window", 10, 500, 50)
+                strategy_params['ma_type'] = st.selectbox("MA Type", ["SMA", "EMA"])
+            elif strategy_name == "rsi":
+                strategy_params['period'] = st.number_input("RSI Period", 5, 50, 14)
+                strategy_params['oversold'] = st.number_input("Oversold Level", 10, 40, 30)
+                strategy_params['overbought'] = st.number_input("Overbought Level", 60, 90, 70)
+                strategy_params['exit_oversold'] = st.number_input("Exit Oversold", 30, 60, 40)
+                strategy_params['exit_overbought'] = st.number_input("Exit Overbought", 40, 70, 60)
+            elif strategy_name == "breakout":
+                strategy_params['lookback_period'] = st.number_input("Lookback Period", 5, 100, 20)
+                strategy_params['breakout_threshold'] = st.number_input("Threshold (fraction)", 0.005, 0.1, 0.02, step=0.005, format="%.3f")
+                strategy_params['stop_loss_pct'] = st.number_input("Stop loss (fraction)", 0.01, 0.2, 0.05, step=0.01)
+                strategy_params['take_profit_pct'] = st.number_input("Take profit (fraction)", 0.02, 0.5, 0.10, step=0.01)
+            elif strategy_name == "bollinger":
+                strategy_params['period'] = st.number_input("BB Period", 5, 100, 20)
+                strategy_params['std_dev'] = st.number_input("Std Dev Multiplier", 1.0, 3.0, 2.0, step=0.1)
 
-        if asset_class == "Stocks":
-            default_symbols = config['data']['stock_symbols']
-        elif asset_class == "Crypto":
-            default_symbols = config['data']['crypto_symbols']
-        else:
-            default_symbols = ["SPY"]
 
-        symbols_input = st.text_input(
-            "Symbols (comma-separated)",
-            value=",".join(default_symbols[:5])
-        )
-        symbols = [s.strip().upper() for s in symbols_input.split(",") if s.strip()]
+    with st.expander("Run options: capital, costs and benchmark"):
+        first, second, third = st.columns(3)
+        initial_capital = first.number_input("Starting capital ($)", 1000, 10000000,
+                                            config["backtest"]["initial_capital"], step=1000)
+        commission = second.number_input("Commission (%)", 0.0, 1.0,
+                                        config["backtest"]["commission_per_trade"] * 100,
+                                        step=0.01, format="%.3f") / 100
+        slippage_bps = third.number_input("Slippage (bps)", 0, 100, config["backtest"]["slippage_bps"])
+        benchmark_symbol = st.text_input("Benchmark symbol", config["backtest"]["benchmark_symbol"],
+                                         help="Used as the buy-and-hold comparison for this run.")
 
-        col_start, col_end = st.columns(2)
-        with col_start:
-            start_date = st.date_input(
-                "Start Date",
-                value=pd.to_datetime(config['data']['default_start_date']),
-                max_value=datetime.now()
-            )
-        with col_end:
-            end_date = st.date_input(
-                "End Date",
-                value=pd.to_datetime(config['data']['default_end_date']),
-                max_value=datetime.now()
-            )
-
-        interval = st.selectbox("Interval", ["1d", "1h", "15m"], index=0)
-
-        # Strategy settings
-        st.subheader("Strategy Settings")
-        strategy_name = st.selectbox(
-            "Strategy",
-            ["moving_average", "rsi", "breakout", "bollinger"],
-            format_func=lambda x: x.replace("_", " ").title()
-        )
-
-        # Strategy-specific parameters
-        strategy_params = {}
-        if strategy_name == "moving_average":
-            strategy_params['short_window'] = st.number_input("Short Window", 5, 200, 20)
-            strategy_params['long_window'] = st.number_input("Long Window", 10, 500, 50)
-            strategy_params['ma_type'] = st.selectbox("MA Type", ["SMA", "EMA"])
-        elif strategy_name == "rsi":
-            strategy_params['period'] = st.number_input("RSI Period", 5, 50, 14)
-            strategy_params['oversold'] = st.number_input("Oversold Level", 10, 40, 30)
-            strategy_params['overbought'] = st.number_input("Overbought Level", 60, 90, 70)
-            strategy_params['exit_oversold'] = st.number_input("Exit Oversold", 30, 60, 40)
-            strategy_params['exit_overbought'] = st.number_input("Exit Overbought", 40, 70, 60)
-        elif strategy_name == "breakout":
-            strategy_params['lookback_period'] = st.number_input("Lookback Period", 5, 100, 20)
-            strategy_params['breakout_threshold'] = st.number_input("Breakout Threshold %", 0.005, 0.1, 0.02, step=0.005, format="%.3f")
-            strategy_params['stop_loss_pct'] = st.number_input("Stop Loss %", 0.01, 0.2, 0.05, step=0.01)
-            strategy_params['take_profit_pct'] = st.number_input("Take Profit %", 0.02, 0.5, 0.10, step=0.01)
-        elif strategy_name == "bollinger":
-            strategy_params['period'] = st.number_input("BB Period", 5, 100, 20)
-            strategy_params['std_dev'] = st.number_input("Std Dev Multiplier", 1.0, 3.0, 2.0, step=0.1)
-
-        # Backtest settings
-        st.subheader("Backtest Settings")
-        initial_capital = st.number_input("Initial Capital ($)", 1000, 10000000, config['backtest']['initial_capital'], step=1000)
-        commission = st.number_input("Commission per Trade (%)", 0.0, 1.0, config['backtest']['commission_per_trade'] * 100, step=0.01, format="%.3f") / 100
-        slippage_bps = st.number_input("Slippage (bps)", 0, 100, config['backtest']['slippage_bps'])
-
-        # Benchmark
-        benchmark_symbol = st.text_input("Benchmark Symbol", config['backtest']['benchmark_symbol'])
-
-        # Run button
-        run_button = st.button("Run Backtest", type="primary", use_container_width=True)
+    run_button = st.button("Run Backtest", type="primary",
+                           help="Fetch historical prices and run this strategy with the settings above.")
+    if run_button and not symbols:
+        st.error("Enter at least one market symbol.")
+    if run_button and symbols and start_date >= end_date:
+        st.error("Choose an end date after the start date.")
+        run_button = False
 
     # Main content area
     if run_button and symbols:
@@ -665,6 +734,10 @@ def main():
                 st.session_state['signals_dict'] = all_signals
                 st.session_state['benchmark_data'] = benchmark_data
                 st.session_state['strategy_name'] = strategy_name
+                st.session_state['run_settings'] = {
+                    "capital": initial_capital, "start": str(start_date), "end": str(end_date),
+                    "interval": interval, "benchmark": benchmark_symbol,
+                }
 
                 st.success(f"Backtest completed for {len(results)} symbol(s)!")
 
@@ -679,10 +752,15 @@ def main():
         signals_dict = st.session_state['signals_dict']
         benchmark_data = st.session_state['benchmark_data']
         strategy_name = st.session_state['strategy_name']
+        settings = st.session_state['run_settings']
+        st.header("Review results", divider="blue")
+        st.caption(f"{STRATEGY_NAMES[strategy_name]}  •  {settings['start']} to {settings['end']}  •  "
+                   f"{settings['interval']} bars  •  Benchmark: {settings['benchmark']}")
 
         # Symbol selector for multi-symbol results
         if len(results) > 1:
-            selected_symbol = st.selectbox("Select Symbol", list(results.keys()))
+            selected_symbol = st.selectbox("Result symbol", list(results.keys()),
+                                           help="Switch between completed backtests from the last run.")
         else:
             selected_symbol = list(results.keys())[0]
 
@@ -697,26 +775,22 @@ def main():
         # Metrics
         display_metrics(result, comparison)
 
-        # Tabs for different views
-        tab1, tab2, tab3, tab4, tab5 = st.tabs([
-            "Equity Curve",
-            "Price & Signals",
-            "Monthly Returns",
-            "Trade Analysis",
-            "Rolling Metrics"
-        ])
-
-        with tab1:
+        st.subheader("Analysis")
+        view = st.radio("Analysis view", ("Equity", "Signals", "Monthly returns", "Trades", "Rolling metrics"),
+                        horizontal=True, label_visibility="collapsed",
+                        help="Choose the chart or table to display. Only the selected view is rendered.")
+        closed_trades = [t for t in result.trades if not t.is_open]
+        if view == "Equity":
             # Benchmark equity curve
             bench_equity = None
             if not benchmark_data.empty:
                 bench_returns = benchmark_data['close'].pct_change().fillna(0)
-                bench_equity = initial_capital * (1 + bench_returns).cumprod()
+                bench_equity = settings['capital'] * (1 + bench_returns).cumprod()
 
             fig = plot_equity_curve(result, bench_equity)
             st.plotly_chart(fig, use_container_width=True)
 
-        with tab2:
+        elif view == "Signals":
             fig = plot_price_with_signals(data, signals, strategy_name.replace("_", " ").title())
             st.plotly_chart(fig, use_container_width=True)
 
@@ -725,7 +799,7 @@ def main():
                 fig_rsi = plot_rsi(signals)
                 st.plotly_chart(fig_rsi, use_container_width=True)
 
-        with tab3:
+        elif view == "Monthly returns":
             fig = plot_monthly_returns(result.monthly_returns)
             st.plotly_chart(fig, use_container_width=True)
 
@@ -734,14 +808,14 @@ def main():
                 monthly_df = result.monthly_returns.to_frame('Return')
                 monthly_df['Return'] = monthly_df['Return'] * 100
                 monthly_df.index = monthly_df.index.astype(str)
-                st.dataframe(monthly_df.style.format("{:.2f}%").background_gradient(cmap='RdYlGn'), use_container_width=True)
+                st.dataframe(monthly_df, width="stretch",
+                             column_config={"Return": st.column_config.NumberColumn("Return", format="%.2f%%")})
 
-        with tab4:
+        elif view == "Trades":
             fig = plot_trade_distribution(result.trades)
             st.plotly_chart(fig, use_container_width=True)
 
             # Trade list
-            closed_trades = [t for t in result.trades if not t.is_open]
             if closed_trades:
                 trade_df = pd.DataFrame([{
                     'Entry Date': t.entry_date.strftime('%Y-%m-%d'),
@@ -757,7 +831,7 @@ def main():
 
                 st.dataframe(trade_df, use_container_width=True, hide_index=True)
 
-        with tab5:
+        elif view == "Rolling metrics":
             fig = plot_rolling_metrics(result.equity_curve)
             st.plotly_chart(fig, use_container_width=True)
 
@@ -773,7 +847,9 @@ def main():
                 "Download Metrics (CSV)",
                 csv,
                 f"{selected_symbol}_{strategy_name}_metrics.csv",
-                "text/csv"
+                "text/csv",
+                help="Save summary performance metrics for the selected symbol.",
+                on_click="ignore",
             )
 
         with col_exp2:
@@ -798,46 +874,16 @@ def main():
                     "Download Trades (CSV)",
                     csv_trades,
                     f"{selected_symbol}_{strategy_name}_trades.csv",
-                    "text/csv"
+                    "text/csv",
+                    help="Save completed trades with entry, exit, costs, and profit or loss.",
+                    on_click="ignore",
                 )
 
     else:
-        # Welcome screen
-        st.info("Configure your backtest in the sidebar and click **Run Backtest** to get started!")
-
-        # Feature overview
-        st.subheader("Features")
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
-            st.markdown("""
-            **Data Sources**
-            - Stocks (Yahoo Finance)
-            - Cryptocurrencies
-            - Custom date ranges
-            - Multiple intervals
-            - Automatic caching
-            """)
-
-        with col2:
-            st.markdown("""
-            **Strategies**
-            - Moving Average Crossover
-            - RSI Mean Reversion
-            - Breakout/Donchian Channels
-            - Bollinger Bands
-            - Extensible framework
-            """)
-
-        with col3:
-            st.markdown("""
-            **Analytics**
-            - Sharpe & Sortino Ratios
-            - Max Drawdown & Duration
-            - Win Rate & Profit Factor
-            - Benchmark Comparison
-            - Rolling Metrics
-            """)
+        with st.container(border=True):
+            st.subheader("Your results will appear here")
+            st.write("Choose a strategy and select **Run Backtest**. Then switch between equity, "
+                     "signals, returns and trades, or download the results as CSV.")
 
 
 if __name__ == "__main__":

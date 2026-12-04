@@ -72,11 +72,17 @@ def wait_for(root, condition, seconds=15):
 def test_compact_backtest_form_and_output(launcher, tmp_path):
     app = launcher
     assert [app.notebook.tab(i, "text") for i in range(4)] == [
-        "Overview", "Backtest", "Configuration", "Output log",
+        "New backtest", "Dashboard", "Run output", "Settings",
     ]
-    app.notebook.select(1)
+    assert app.notebook.index("current") == 0
     app.root.update()
     assert app.run_btn.winfo_viewable()
+    assert not app.advanced_area.winfo_ismapped()
+    app.advanced_button.invoke()
+    app.root.update()
+    assert app.advanced_area.winfo_ismapped()
+    assert app.run_btn.winfo_viewable()
+    app.advanced_button.invoke()
     assert app.run_btn.winfo_rooty() + app.run_btn.winfo_height() <= app.root.winfo_rooty() + app.root.winfo_height()
     app.strategy_var.set("rsi")
     app.on_strategy_change()
@@ -108,6 +114,8 @@ def test_compact_backtest_form_and_output(launcher, tmp_path):
     log = app.log_text.get("1.0", tk.END)
     assert output.exists(), log
     assert "Total Return:" in log
+    assert app.notebook.select() == str(app.log_page)
+    assert app.run_summary.get() == "Backtest complete"
     assert app.dashboard_btn.instate(["!disabled"])
 
 
@@ -116,6 +124,9 @@ def test_dashboard_button_launches_and_stops_local_server(launcher):
     with contextlib.closing(socket.socket()) as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
+    app.nav_buttons[1].invoke()
+    app.root.update()
+    assert app.dashboard_btn.winfo_viewable()
     app.dashboard_port.set(str(port))
     app.open_browser.set(False)
     app.dashboard_btn.invoke()
@@ -134,3 +145,23 @@ def test_dashboard_button_launches_and_stops_local_server(launcher):
     wait_for(app.root, lambda: app.status_var.get() == "Ready")
     assert not healthy()
     assert app.run_btn.instate(["!disabled"])
+
+
+def test_all_desktop_action_buttons_have_descriptions(launcher):
+    from tkinter import ttk
+
+    def descendants(widget):
+        for child in widget.winfo_children():
+            yield child
+            yield from descendants(child)
+
+    widgets = [w for w in descendants(launcher.root) if isinstance(w, (ttk.Button, ttk.Checkbutton))]
+    assert len(widgets) >= 15
+    assert all(w.tooltip.text and w.bind("<Enter>") and w.bind("<FocusIn>") for w in widgets)
+    tip = launcher.run_btn.tooltip
+    tip.schedule()
+    wait_for(launcher.root, lambda: tip.popup is not None)
+    assert tip.popup.winfo_viewable()
+    launcher.run_btn.event_generate("<Leave>")
+    launcher.root.update()
+    assert tip.popup is None
