@@ -274,7 +274,9 @@ def run_dashboard(args: argparse.Namespace) -> int:
         sys.executable, '-m', 'streamlit', 'run',
         str(dashboard_path),
         '--server.port', str(args.port),
-        '--server.headless', 'true'
+        '--server.address', '127.0.0.1',
+        '--server.headless', 'true',
+        '--browser.gatherUsageStats', 'false'
     ]
 
     print(f"[LAUNCH] Launching dashboard on port {args.port}...")
@@ -282,7 +284,7 @@ def run_dashboard(args: argparse.Namespace) -> int:
     print("   Press Ctrl+C to stop")
 
     try:
-        subprocess.run(cmd)
+        return subprocess.run(cmd, check=False).returncode
     except KeyboardInterrupt:
         print("\n[EXIT] Dashboard stopped")
     except FileNotFoundError:
@@ -303,7 +305,11 @@ def main() -> int:
         print("[ERROR] --strategy is required (or use --dashboard)")
         return 1
 
-    return run_cli_backtest(args)
+    try:
+        return run_cli_backtest(args)
+    except ValueError as error:
+        print(f"[ERROR] {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':

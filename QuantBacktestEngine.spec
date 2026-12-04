@@ -19,9 +19,17 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 exe = EXE(
-    pyz, a.scripts, a.binaries, a.datas, [],
+    pyz, a.scripts, [],
+    exclude_binaries=True,
     name="QuantBacktestEngine",
     console=True,
     hide_console="hide-early" if sys.platform == "win32" else None,
     upx=False,
+)
+
+coll = COLLECT(
+    exe, a.binaries, a.datas,
+    strip=False,
+    upx=False,
+    name="QuantBacktestEngine",
 )

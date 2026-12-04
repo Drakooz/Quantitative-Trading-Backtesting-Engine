@@ -10,9 +10,9 @@ echo   Quantitative Trading Backtesting Engine
 echo ============================================
 echo.
 
-if exist "dist\QuantBacktestEngine.exe" (
+if exist "dist\QuantBacktestEngine\QuantBacktestEngine.exe" (
     echo Launching GUI...
-    start "" "dist\QuantBacktestEngine.exe"
+    start "" "dist\QuantBacktestEngine\QuantBacktestEngine.exe"
 ) else (
     echo ERROR: Executable not found!
     echo Please run build_exe.py first to create the executable.

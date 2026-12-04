@@ -1,0 +1,12 @@
+# Build only what the desktop launcher, CLI, and Streamlit dashboard use.
+# Optional notebook and test packages stay in requirements.txt.
+yfinance>=0.2.66
+curl-cffi>=0.15.0
+pandas>=2.2.0
+numpy>=1.26.0
+pyarrow>=12.0.0
+streamlit>=1.68.0
+plotly>=6.8.0
+pyyaml>=6.0.1
+tqdm>=4.66.0
+pyinstaller>=6.22.3,<7

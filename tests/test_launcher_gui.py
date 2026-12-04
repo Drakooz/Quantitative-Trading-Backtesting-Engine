@@ -17,6 +17,7 @@ import pytest
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
 import gui_launcher
+from data_loader import cache_filename
 
 
 @pytest.fixture
@@ -93,7 +94,7 @@ def test_compact_backtest_form_and_output(launcher, tmp_path):
     )
     cache = tmp_path / "data" / "cache"
     cache.mkdir(parents=True)
-    bars.to_parquet(cache / f"TEST_{start}_{end}_1d.parquet")
+    bars.to_parquet(cache / cache_filename("TEST", start, end, "1d"))
     output = tmp_path / "results.csv"
     app.symbols_var.set("TEST")
     app.start_date_var.set(start)

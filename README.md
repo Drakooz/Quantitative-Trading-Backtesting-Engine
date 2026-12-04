@@ -77,7 +77,7 @@ python -m src.cli --symbol SPY --strategy moving_average --output results.csv
 ```bash
 python -m src.cli --dashboard
 # Or directly with Streamlit:
-streamlit run src/dashboard.py
+streamlit run src/dashboard.py --server.address 127.0.0.1
 ```
 
 Then open http://localhost:8501 in your browser.
@@ -260,16 +260,25 @@ MIT License - Feel free to use for personal or commercial projects.
 **This software is for educational and research purposes only.** Past performance does not guarantee future results. Trading involves substantial risk of loss and is not suitable for every investor. Never trade with money you cannot afford to lose.
 ## Windows desktop build
 
-From PowerShell in the repository root:
+For the [Windows release](https://github.com/Drakooz/Quantitative-Trading-Backtesting-Engine/releases/latest),
+extract the entire ZIP into a folder, then open `QuantBacktestEngine.exe` inside
+the extracted `QuantBacktestEngine` folder. Keep the `_internal` folder next to
+the executable. The app does not unpack its dependencies on each launch.
+
+To build from source, use 64-bit Python 3.13 and a clean virtual environment:
 
 ```powershell
-py -m pip install -r requirements.txt "pyinstaller>=6.12,<7"
-py build_exe.py
-.\dist\QuantBacktestEngine.exe
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements-windows.lock
+.\.venv\Scripts\python.exe build_exe.py
+.\dist\QuantBacktestEngine\QuantBacktestEngine.exe
 ```
 
-On first launch, the executable initializes its configuration in
-`%LOCALAPPDATA%\QuantBacktestEngine\config.yaml`. Rebuilding the executable does
-not overwrite saved settings. If you prefer to demo without building an EXE,
-run `py -m streamlit run src/dashboard.py` from the project root after installing
-the requirements.
+The build writes `dist/QuantBacktestEngine-Windows-x64.zip`. To refresh
+the Windows x64 lock, run `py -3.13 tools/lock_windows.py` on Windows and review
+the dependency diff and audit before rebuilding.
+
+The executable stores its settings in
+`%LOCALAPPDATA%\QuantBacktestEngine\config.yaml`. Upgrading does not overwrite
+these settings. The safer cache filenames are different in this release, so
+the app may re-download historical prices the first time you run a backtest.

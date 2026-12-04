@@ -5,11 +5,14 @@ Handles fetching, caching, and preprocessing of historical stock and cryptocurre
 """
 
 import os
+import hashlib
+import json
+import re
 import yaml
 import pandas as pd
 import numpy as np
 import yfinance as yf
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional, Union, Tuple
 from pathlib import Path
 import logging
@@ -19,6 +22,40 @@ import warnings
 warnings.filterwarnings('ignore', category=FutureWarning)
 
 logger = logging.getLogger(__name__)
+
+
+# Yahoo tickers may include periods, hyphens, index prefixes and futures suffixes.
+_SYMBOL_PATTERN = re.compile(r"\^?[A-Z0-9][A-Z0-9.=-]{0,31}", re.ASCII)
+_INTERVALS = frozenset({
+    "1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h",
+    "1d", "5d", "1wk", "1mo", "3mo",
+})
+
+
+def market_request(symbol: str, start: str, end: str, interval: str) -> tuple[str, str, str, str]:
+    """Validate a market-data request before using the local cache or network."""
+    symbol = symbol.strip().upper()
+    if not _SYMBOL_PATTERN.fullmatch(symbol):
+        raise ValueError("Invalid ticker: use a Yahoo Finance symbol such as SPY, BRK-B or ^GSPC.")
+    if interval not in _INTERVALS:
+        raise ValueError("Unsupported market-data interval.")
+    start, end = str(start), str(end)
+    try:
+        from_date, to_date = date.fromisoformat(start), date.fromisoformat(end)
+        if from_date.isoformat() != start or to_date.isoformat() != end:
+            raise ValueError
+    except ValueError:
+        raise ValueError("Start and end dates must be valid dates in YYYY-MM-DD format.") from None
+    if from_date >= to_date:
+        raise ValueError("Start date must be earlier than end date.")
+    return symbol, start, end, interval
+
+
+def cache_filename(symbol: str, start: str, end: str, interval: str) -> str:
+    """Map a request to a fixed-length, platform-independent cache filename."""
+    request = market_request(symbol, start, end, interval)
+    encoded = json.dumps(request, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest() + ".parquet"
 
 
 class DataLoader:
@@ -37,8 +74,7 @@ class DataLoader:
 
     def _get_cache_path(self, symbol: str, start: str, end: str, interval: str = "1d") -> Path:
         """Generate cache file path for a symbol."""
-        safe_symbol = symbol.replace("/", "_").replace("-", "_")
-        return self.cache_dir / f"{safe_symbol}_{start}_{end}_{interval}.parquet"
+        return self.cache_dir / cache_filename(symbol, start, end, interval)
 
     def _is_cache_valid(self, cache_path: Path, max_age_hours: int = 24) -> bool:
         """Check if cache file exists and is recent enough."""
@@ -70,8 +106,10 @@ class DataLoader:
         Returns:
             DataFrame with OHLCV data
         """
-        start = start or self.default_start
-        end = end or self.default_end
+        symbol, start, end, interval = market_request(
+            symbol, self.default_start if start is None else start,
+            self.default_end if end is None else end, interval,
+        )
 
         cache_path = self._get_cache_path(symbol, start, end, interval)
 
@@ -131,6 +169,10 @@ class DataLoader:
         Returns:
             Dictionary mapping symbols to DataFrames
         """
+        for symbol in symbols:
+            market_request(symbol, self.default_start if start is None else start,
+                           self.default_end if end is None else end, interval)
+
         results = {}
         iterator = tqdm(symbols, desc="Fetching symbols") if show_progress else symbols
 
